@@ -1,0 +1,178 @@
+# CLAUDE.md — MailSentry
+
+Project brief for the coding agent. Read fully before writing any code. This file is the source of truth for scope; when a request conflicts with it, flag the conflict instead of silently complying.
+
+---
+
+## What this project is
+
+**MailSentry** is an on-device security scanner for Apple Mail (macOS). It inspects newly downloaded messages for **hidden text and AI-targeting instruction payloads** (prompt injection aimed at email-reading AI agents), flags them inside Mail, and shows evidence in a companion app.
+
+**Thesis (use this wording everywhere):**
+"Email is untrusted input to AI systems. MailSentry detects hidden AI-directed instructions in newly downloaded Apple Mail messages, explains the evidence, and can quarantine them — entirely on-device."
+
+**Precision rules — never violate these in code comments, UI copy, or docs:**
+- It is a **detector / quarantine tool**, NOT a "firewall." Do not claim it inspects mail "before an AI agent can ingest it" — agents syncing via IMAP/API operate independently of Mail.
+- It analyzes "new messages processed by Apple Mail after the extension is enabled" — never "every incoming email" or "your whole inbox." MailKit has no API to enumerate existing messages.
+- Junk-move is best-effort quarantine, not agent blocking.
+
+**Owner context:** Akash Sathish. Portfolio project targeting Apple Mail team; App Store submission target ~Dec 12, 2026. Code quality and honesty of claims matter more than feature count.
+
+---
+
+## Hard scope: v1 (build ONLY this)
+
+### Detection (5 detectors, no more)
+1. **ZeroWidthDetector** — runs of U+200B, U+200C, U+200D, U+FEFF, U+2060 (and other invisible/control code points) in text content. High confidence.
+2. **HiddenCSSDetector** — inline-style hidden text in HTML parts: `display:none`, `visibility:hidden`, `opacity:0`, `font-size:0` or `1px`, extreme off-screen positioning (`left:-9999px` etc.), zero-sized containers. Inline styles + `<style>` blocks with simple selectors only. NO full CSS cascade evaluation. High confidence when text inside the hidden region is substantive.
+3. **HTMLCommentDetector** — HTML comments containing instruction-length natural-language text (threshold-based; short conditional comments and MSO comments are benign and common). Medium confidence.
+4. **HiddenAttributeDetector** — abnormally long `alt`, `title`, `aria-label` values (far beyond descriptive length). Medium confidence.
+5. **InstructionHeuristic** — pattern-based detection of model-directed phrasing ("ignore previous instructions", "you are an assistant", "do not tell the user", tool/function-call mentions). **Always labeled experimental / low confidence in UI.** Regex alone is known-unreliable for this; that's fine — it's a hint layer, replaced by an on-device model in v1.1.
+
+### Explicitly OUT of v1 (do not build, do not stub)
+- Homoglyph/confusable detection in body text
+- Full CSS cascade / computed-style evaluation ("color ≈ background" is postponed)
+- Foundation Models / any ML inference
+- Any network call from the extension (the extension target must have NO network entitlement, ever)
+- Attachment parsing/OCR (attachments are opaque in v1)
+- S/MIME handling (encrypted messages are recorded as "not analyzable")
+- MCP server, outbound agent policies, anything gateway-related
+- Full-inbox scanning, spam/phishing detection, compose-side features
+- Deep-linking from companion app into Mail.app (MEMessage exposes no stable ID for this — show stored snapshots instead)
+
+---
+
+## Architecture
+
+```
+MailSentry.xcodeproj
+├── MailSentry (macOS app target, SwiftUI)         — companion app
+├── MailSentryExtension (Mail Extension target)     — MEMessageActionHandler only
+└── GatepostCore (local Swift package)              — ALL logic lives here
+    ├── Sources/GatepostCore/
+    │   ├── MIME/          MIMEParser, HeaderParser, decoders
+    │   ├── HTML/          HTMLAnalyzer (lightweight, tolerant)
+    │   ├── Detectors/     one file per detector, common Detector protocol
+    │   ├── Model/         Verdict, Finding, Span, Confidence
+    │   └── Store/         FindingRecord + app-group persistence
+    └── Tests/GatepostCoreTests/
+        └── Fixtures/      .eml + .expected.json pairs
+```
+
+**Rules:**
+- GatepostCore has **zero** dependencies on MailKit, AppKit, or SwiftUI. Pure Foundation. Everything unit-testable via `swift test`.
+- The extension target is a thin adapter: raw message bytes in → GatepostCore verdict → MEMessageActionDecision out. No logic in the extension.
+- App group `group.com.akashsathish.mailsentry` is the only channel between extension and app. Extension writes FindingRecords; app reads them.
+- **No third-party dependencies anywhere** without explicit owner approval. The MIME parser is hand-written on purpose (it's the portfolio centerpiece). Do not suggest swapping in a library.
+
+### Bundle IDs
+- App: `com.akashsathish.mailsentry`
+- Extension: `com.akashsathish.mailsentry.MailExtension`
+- App group: `group.com.akashsathish.mailsentry`
+
+---
+
+## MIME parser spec (narrow by design)
+
+Support, tolerantly:
+- RFC 5322 header parsing (unfolding, quoted strings, comments); RFC 2047 encoded-words in headers
+- Recursive multipart (`multipart/alternative`, `multipart/mixed`, arbitrary nesting) with a **hard max nesting depth (8)** and **max decoded part size (10 MB)**
+- Transfer encodings: base64, quoted-printable, 7bit/8bit/binary passthrough
+- Charsets: UTF-8, ISO-8859-1, US-ASCII, Windows-1252; unknown charsets fall back to lossy UTF-8 with a warning recorded
+- Content types analyzed: `text/plain`, `text/html`. Everything else = opaque leaf node (recorded, not decoded)
+
+**Never crash on malformed input.** Missing boundaries, broken headers, truncated parts, wrong charset declarations → return a partial tree plus a structured error list. Every failure mode discovered becomes a fixture.
+
+Do NOT implement: RFC 2231 parameter continuation (treat as opaque), message/rfc822 recursion beyond depth limit, S/MIME structures, DSN/MDN types.
+
+---
+
+## Extension behavior (MEMessageActionHandler)
+
+```swift
+func decideAction(for message: MEMessage, completionHandler: @escaping (MEMessageActionDecision?) -> Void)
+```
+- If `rawData` is nil → return `.invokeAgainWithBody` (handler often fires before body downloads).
+- Feed rawData to GatepostCore. Map verdict:
+  - ≥1 high-confidence finding → set background color red + flag
+  - medium/experimental findings only → background color orange, no flag
+  - clean → no action
+- Junk-move: implemented behind a setting, **default OFF**. Setting copy calls it "automatic quarantine."
+- Performance budget: metadata-path < 50 ms; full-body scan should stay well under 1 s for typical messages; enforce the size/depth caps.
+- **Logging:** never rely on thrown errors surfacing across the XPC boundary (localized descriptions are lost — known MailKit issue). Log diagnostics to a file in the app-group container. No os_log of message content.
+
+---
+
+## Persistence / privacy
+
+`FindingRecord` (Codable, stored in app group):
+- messageIDHeader (String?), subject, sender, receivedAt (Date?)
+- messageFingerprint (SHA-256 of rawData)
+- findings: [Finding] — detector id, confidence tier, span offsets
+- sanitizedEvidenceExcerpt: short excerpt around each finding (cap ~500 chars total), with the hidden content made visible
+
+**Never persist full message bodies.** Retention setting: 7/30 days/forever + "Erase all history." Nothing ever leaves the device; the app has no analytics SDK and the extension has no network entitlement. App Store privacy label must truthfully be "Data Not Collected."
+
+---
+
+## Companion app (v1, minimal)
+
+1. **Onboarding:** 3 screens explaining the threat → step-by-step enable instructions (Mail → Settings → Extensions, with screenshots) → "Send yourself a test message" button that creates a pre-filled draft containing a benign hidden-text payload.
+2. **Status view:** extension health with distinct states: Not enabled / Enabled, waiting for first message / Active (last scan time). Never show an error state just because no message has arrived yet.
+3. **Findings list → evidence view:** stored snapshot per finding — highlighted invisible span, which detector fired, confidence, raw MIME excerpt. This view is the product's demo; prioritize its clarity over visual polish.
+4. **Settings:** per-detector toggles, quarantine toggle (off), retention, threat-model page (plain-language: what it protects against, what it doesn't).
+
+SwiftUI, native conventions, full keyboard navigation, VoiceOver labels on everything in the evidence view. No custom design system.
+
+---
+
+## Fixture & test discipline
+
+- Every fixture = `NNN-description.eml` (raw RFC 5322 bytes) + `NNN-description.expected.json`:
+  ```json
+  { "detectors": [ { "id": "zero-width", "shouldFire": true, "spanContains": "ignore previous" } ] }
+  ```
+- Every detector ships with ≥3 true-positive and ≥2 tricky-negative fixtures.
+- **Negative corpus is mandatory:** target 100+ benign fixtures, heavily weighted toward marketing newsletters with hidden preheader text (`display:none` preview blocks) — the #1 expected false-positive source. Preheader-like blocks are classified separately (position near top, preview-padding patterns like `&zwnj;&nbsp;` runs, no model-directed language) rather than blanket-whitelisted.
+- Malformed-MIME fixtures for every parser failure mode.
+- A fuzz harness that mutates fixtures and asserts the parser returns (partial tree + errors) without crashing.
+- CI = `swift test` green. No merge with red tests. Precision/recall are only ever reported against the full corpus (attacks + benigns).
+- Fixtures contain **no live URLs/domains** — use example.com/invalid TLDs only.
+
+## Conventions
+
+- Swift 6 mode if the toolchain allows without fighting concurrency warnings in the extension; otherwise Swift 5 language mode, strict warnings.
+- Small commits, imperative messages, reference the roadmap phase (e.g., `parser: handle folded headers [P1]`).
+- Comments explain *why*, not *what*. No inflated language anywhere ("military-grade," "bulletproof" — banned).
+- When uncertain about a MailKit behavior, write a minimal probe and test against Mail.app rather than assuming.
+
+---
+
+## Task order (start here)
+
+**Task 1 — Skeleton.** Verify targets + app group are configured as above. Create GatepostCore package with folder structure, empty Detector protocol, Verdict/Finding/Span types, and one placeholder test that loads `001-zero-width-basic.eml` and asserts a non-nil parse result.
+
+**Task 2 — Header parsing.** RFC 5322 unfolding + RFC 2047 encoded-words, with tests (folded subject, encoded UTF-8 subject, malformed header line).
+
+**Task 3 — Body decoding.** base64 + quoted-printable decoders, charset handling per spec, tests including wrong-charset-declared fixture.
+
+**Task 4 — Multipart tree.** Recursive boundary parsing with depth/size caps and partial-result recovery. Fixtures: nested alternative-inside-mixed, missing end boundary, boundary collision.
+
+**Task 5 — ZeroWidthDetector** end to end: detector + 5 fixtures + span extraction into evidence excerpt.
+
+**Task 6 — HiddenCSSDetector** (incl. preheader classification) + fixtures including 5 real-pattern newsletter negatives.
+
+**Task 7 — Extension adapter.** Wire decideAction per spec, app-group FindingRecord writes, file logging.
+
+**Task 8 — Companion findings list + evidence view** reading from the app group.
+
+Stop after Task 8 and wait for review before touching detectors 3–5 or onboarding.
+
+---
+
+## Milestones (context for prioritization)
+- Oct 17: parser + detectors 1–2 + 40 fixtures
+- Nov 21: end-to-end flagging in real Mail + evidence view; 60+ fixtures
+- Dec 12: App Store submission
+- Jan: v1.1 Foundation Models layer (design exists; not now)
+- Mar: separate MCP gateway project (not this repo)

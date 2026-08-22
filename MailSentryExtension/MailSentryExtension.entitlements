@@ -4,6 +4,9 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<!-- Explicitly no network: the extension must never be able to phone home. -->
+	<key>com.apple.security.network.client</key>
+	<false/>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.com.akashsathish.mailsentry</string>

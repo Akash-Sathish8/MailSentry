@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		22CE8608CB34076FB2C35542 /* MailKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 44CB5B2484E0AA3A4154929F /* MailKit.framework */; };
 		2B4D01F5E9B11327CF92910C /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3B4E1CA143B20D40C09AA5C5 /* GatepostCore */; };
-		6443F41EF410039F25D3A326 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B7AA068F1F58CE392412C6A /* Cocoa.framework */; };
 		9E4774CC70834292904ADBA2 /* MailSentryExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D1C32A1E6AC5CDAEF70CE1AC /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 593517D5A80D8FFC22F3D687 /* GatepostCore */; };
 		F1E9DA247DA811E3978DC50F /* MailExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA12F18809FEB10D1E8E8D6 /* MailExtension.swift */; };
@@ -41,11 +40,10 @@
 
 /* Begin PBXFileReference section */
 		3FE057F80F74A5FA7C25F3FF /* MailSentryExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = MailSentryExtension.entitlements; sourceTree = "<group>"; };
-		44CB5B2484E0AA3A4154929F /* MailKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MailKit.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/MailKit.framework; sourceTree = DEVELOPER_DIR; };
+		44CB5B2484E0AA3A4154929F /* MailKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MailKit.framework; path = System/Library/Frameworks/MailKit.framework; sourceTree = SDKROOT; };
 		498F6B51303A4D630051C863 /* MailSentry.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MailSentry.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AA12F18809FEB10D1E8E8D6 /* MailExtension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MailExtension.swift; sourceTree = "<group>"; };
 		5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MailSentryExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		7B7AA068F1F58CE392412C6A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		8A453B9108EBB721E4268145 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -72,7 +70,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				6443F41EF410039F25D3A326 /* Cocoa.framework in Frameworks */,
 				22CE8608CB34076FB2C35542 /* MailKit.framework in Frameworks */,
 				D1C32A1E6AC5CDAEF70CE1AC /* GatepostCore in Frameworks */,
 			);
@@ -122,7 +119,6 @@
 		EC2601A420F9E13FE1F23585 /* OS X */ = {
 			isa = PBXGroup;
 			children = (
-				7B7AA068F1F58CE392412C6A /* Cocoa.framework */,
 				44CB5B2484E0AA3A4154929F /* MailKit.framework */,
 			);
 			name = "OS X";
@@ -313,7 +309,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -371,7 +367,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -461,12 +457,15 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.akashsathish.mailsentry.MailExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 			};
@@ -488,12 +487,15 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.akashsathish.mailsentry.MailExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 			};
