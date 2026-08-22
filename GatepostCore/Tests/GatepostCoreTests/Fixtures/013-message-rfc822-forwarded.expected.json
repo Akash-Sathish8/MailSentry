@@ -1,0 +1,6 @@
+{
+  "description": "Forwarded message: multipart/mixed wrapping a message/rfc822 part whose embedded message must fully parse (headers and body) as the child of the rfc822 node.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

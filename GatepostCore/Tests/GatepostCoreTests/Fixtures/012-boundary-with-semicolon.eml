@@ -1,0 +1,17 @@
+From: Mila Sender <mila@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Semicolon boundary
+Date: Mon, 17 Oct 2026 20:00:00 +0000
+Message-ID: <012-boundary-with-semicolon@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b;012"
+
+--b;012
+Content-Type: text/plain; charset=utf-8
+
+First part behind a boundary containing a semicolon.
+--b;012
+Content-Type: text/plain; charset=utf-8
+
+Second part behind the same boundary.
+--b;012--

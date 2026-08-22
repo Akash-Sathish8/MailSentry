@@ -1,0 +1,25 @@
+From: Nora Sender <nora@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Fwd: Inner subject
+Date: Mon, 17 Oct 2026 21:00:00 +0000
+Message-ID: <013-message-rfc822-forwarded@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="fwd-013"
+
+--fwd-013
+Content-Type: text/plain; charset=utf-8
+
+Forwarding the original message below.
+--fwd-013
+Content-Type: message/rfc822
+
+From: Oscar Original <oscar@example.com>
+To: Nora Sender <nora@example.com>
+Subject: Inner subject
+Date: Mon, 17 Oct 2026 08:30:00 +0000
+Message-ID: <inner-013@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+The original message body travels intact inside the forward.
+--fwd-013--

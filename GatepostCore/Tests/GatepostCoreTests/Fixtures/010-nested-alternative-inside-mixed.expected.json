@@ -1,0 +1,6 @@
+{
+  "description": "Spec-required nesting: multipart/mixed containing multipart/alternative(text, html) plus an opaque PDF attachment. Locks tree shape and child indices that Span.partPath depends on.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "description": "Benign multipart/alternative with plain + HTML siblings, preamble and epilogue. Baseline for the tree builder.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

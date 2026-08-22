@@ -1,0 +1,7 @@
+{
+  "description": "Multipart body truncated before its terminating boundary. Both parts must still parse and decode; the failure is recorded, not fatal.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ],
+  "parseDiagnostics": ["missing-end-boundary"]
+}

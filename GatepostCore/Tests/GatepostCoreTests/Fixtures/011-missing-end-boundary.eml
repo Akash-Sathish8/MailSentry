@@ -1,0 +1,16 @@
+From: Lena Sender <lena@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Draft notes
+Date: Mon, 17 Oct 2026 19:00:00 +0000
+Message-ID: <011-missing-end-boundary@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="alt-011"
+
+--alt-011
+Content-Type: text/plain; charset=utf-8
+
+Plain draft notes, first revision.
+--alt-011
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>HTML draft notes, first revision.</p></body></html>

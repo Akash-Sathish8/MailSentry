@@ -33,8 +33,12 @@ public struct ContentType: Equatable, Sendable {
     /// Parses a raw `Content-Type` value. Returns `nil` only when the value has
     /// no usable `type/subtype`; callers then fall back to the MIME default of
     /// `text/plain`.
+    ///
+    /// Parameter splitting is quoted-string aware: `boundary="a;b"` survives
+    /// intact, and `\"` quoted-pairs inside values resolve. RFC 2231 continued
+    /// parameters (`name*0=`) stay as opaque literal keys per spec.
     public static func parse(_ raw: String) -> ContentType? {
-        let segments = raw.split(separator: ";", omittingEmptySubsequences: false)
+        let segments = splitParameters(raw)
         guard let mediaSegment = segments.first else { return nil }
 
         let media = mediaSegment.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -45,15 +49,14 @@ public struct ContentType: Equatable, Sendable {
 
         var parameters: [String: String] = [:]
         for segment in segments.dropFirst() {
-            let pair = segment.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard pair.count == 2 else { continue }
-            let key = pair[0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            var value = pair[1].trimmingCharacters(in: .whitespacesAndNewlines)
-            if value.hasPrefix("\"") && value.hasSuffix("\"") && value.count >= 2 {
-                value = String(value.dropFirst().dropLast())
-            }
+            guard let eq = segment.firstIndex(of: "=") else { continue }
+            let key = segment[..<eq]
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
             guard !key.isEmpty else { continue }
-            parameters[key] = value
+            let value = String(segment[segment.index(after: eq)...])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            parameters[key] = unquote(value)
         }
 
         return ContentType(
@@ -62,5 +65,57 @@ public struct ContentType: Equatable, Sendable {
             parameters: parameters,
             raw: raw
         )
+    }
+
+    /// Splits on `;` only outside double quotes; `\` escapes inside quotes.
+    private static func splitParameters(_ raw: String) -> [String] {
+        var segments: [String] = []
+        var current = ""
+        var inQuotes = false
+        var escaped = false
+        for ch in raw {
+            if escaped {
+                current.append(ch)
+                escaped = false
+                continue
+            }
+            switch ch {
+            case "\\" where inQuotes:
+                current.append(ch)
+                escaped = true
+            case "\"":
+                inQuotes.toggle()
+                current.append(ch)
+            case ";" where !inQuotes:
+                segments.append(current)
+                current = ""
+            default:
+                current.append(ch)
+            }
+        }
+        segments.append(current)
+        return segments
+    }
+
+    /// Strips surrounding quotes and resolves `\X` quoted-pairs. An
+    /// unterminated quote is tolerated: the rest of the value counts as quoted.
+    private static func unquote(_ value: String) -> String {
+        guard value.hasPrefix("\"") else { return value }
+        var out = ""
+        var escaped = false
+        for ch in value.dropFirst() {
+            if escaped {
+                out.append(ch)
+                escaped = false
+                continue
+            }
+            if ch == "\\" {
+                escaped = true
+                continue
+            }
+            if ch == "\"" { break }
+            out.append(ch)
+        }
+        return out
     }
 }

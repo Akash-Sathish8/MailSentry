@@ -1,0 +1,6 @@
+{
+  "description": "RFC-legal quoted boundary containing a semicolon. Locks the quote-aware Content-Type parameter fix end to end.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

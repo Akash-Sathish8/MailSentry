@@ -18,40 +18,162 @@ public struct MIMEParser {
     public init() {}
 
     public func parse(_ data: Data) -> ParsedMessage {
-        let (headerBytes, bodyBytes) = Self.splitHeadersAndBody(data)
+        var diagnostics: [ParseDiagnostic] = []
+        let root = Self.buildPart(data, depth: 0, ancestorBoundaries: [], diagnostics: &diagnostics)
+        return ParsedMessage(root: root, diagnostics: diagnostics)
+    }
+
+    /// Recursively builds one node of the MIME tree. Every failure path
+    /// produces a partial part plus diagnostics — never nil, never a throw.
+    static func buildPart(
+        _ data: Data,
+        depth: Int,
+        ancestorBoundaries: [String],
+        diagnostics: inout [ParseDiagnostic]
+    ) -> MIMEPart {
+        let (headerBytes, bodyBytes) = splitHeadersAndBody(data)
         let (headers, headerDiagnostics) = HeaderParser.collect(headerBytes)
-        var diagnostics = headerDiagnostics
+        diagnostics += headerDiagnostics
 
         let contentType = headers
             .first { $0.name.caseInsensitiveCompare("Content-Type") == .orderedSame }
             .flatMap { ContentType.parse($0.value) }
 
-        var root = MIMEPart(
-            headers: headers,
-            contentType: contentType,
-            rawBody: bodyBytes,
-            decodedText: nil,
-            children: [],
-            // A missing/unrecognized Content-Type defaults to text/plain per MIME,
-            // so the root is only opaque when it explicitly names a non-text,
-            // non-multipart type. Multipart recursion lands in Task 4; for now
-            // the raw body is preserved on the root.
-            isOpaque: contentType.map { !$0.isText && !$0.isMultipart } ?? false
-        )
+        var part = MIMEPart(headers: headers, contentType: contentType, rawBody: bodyBytes)
 
-        // Text leaves get decoded body text; multipart and opaque parts do not.
-        if contentType.map({ $0.isText }) ?? true {
-            let transferEncoding = root.firstHeaderValue(named: "Content-Transfer-Encoding")
-            let (text, decodeDiagnostics) = Self.decodeTextBody(
-                rawBody: bodyBytes,
-                contentType: contentType,
-                transferEncoding: transferEncoding
+        if let contentType, contentType.isMultipart {
+            buildMultipartChildren(
+                &part,
+                boundaryParam: contentType.boundary,
+                bodyBytes: bodyBytes,
+                depth: depth,
+                ancestorBoundaries: ancestorBoundaries,
+                diagnostics: &diagnostics
             )
-            root.decodedText = text
-            diagnostics += decodeDiagnostics
+            return part
         }
 
-        return ParsedMessage(root: root, diagnostics: diagnostics)
+        if let contentType, contentType.type == "message", contentType.subtype == "rfc822" {
+            guard depth < Limits.maxNestingDepth else {
+                part.isOpaque = true
+                diagnostics.append(maxDepthDiagnostic(depth))
+                return part
+            }
+            // The embedded message becomes the single child; its own structure
+            // (possibly multipart) unfolds beneath it.
+            part.children = [
+                buildPart(bodyBytes, depth: depth + 1, ancestorBoundaries: ancestorBoundaries, diagnostics: &diagnostics)
+            ]
+            return part
+        }
+
+        if contentType.map({ $0.isText }) ?? true {
+            // Missing Content-Type defaults to text/plain per MIME.
+            let (text, decodeDiagnostics) = decodeTextBody(
+                rawBody: bodyBytes,
+                contentType: contentType,
+                transferEncoding: part.firstHeaderValue(named: "Content-Transfer-Encoding")
+            )
+            part.decodedText = text
+            diagnostics += decodeDiagnostics
+        } else {
+            part.isOpaque = true
+        }
+        return part
+    }
+
+    private static func buildMultipartChildren(
+        _ part: inout MIMEPart,
+        boundaryParam: String?,
+        bodyBytes: Data,
+        depth: Int,
+        ancestorBoundaries: [String],
+        diagnostics: inout [ParseDiagnostic]
+    ) {
+        guard depth < Limits.maxNestingDepth else {
+            part.isOpaque = true
+            diagnostics.append(maxDepthDiagnostic(depth))
+            return
+        }
+
+        guard let boundary = boundaryParam, !boundary.isEmpty else {
+            diagnostics.append(
+                ParseDiagnostic(
+                    severity: .error,
+                    code: "missing-boundary-parameter",
+                    detail: "Multipart content type without a boundary parameter."
+                )
+            )
+            fallBackToText(&part, diagnostics: &diagnostics)
+            return
+        }
+
+        // A nested multipart reusing an ancestor's boundary would have been
+        // consumed by the ancestor's scanner; recursing would mis-split.
+        guard !ancestorBoundaries.contains(boundary) else {
+            diagnostics.append(
+                ParseDiagnostic(
+                    severity: .error,
+                    code: "boundary-collision",
+                    detail: "Nested multipart reuses an ancestor's boundary; part left opaque."
+                )
+            )
+            part.isOpaque = true
+            return
+        }
+
+        let split = MultipartSplitter.split(body: bodyBytes, boundary: boundary)
+
+        guard split.sawAnyBoundary else {
+            diagnostics.append(
+                ParseDiagnostic(
+                    severity: .error,
+                    code: "boundary-not-found",
+                    detail: "Declared boundary never appears in the body."
+                )
+            )
+            fallBackToText(&part, diagnostics: &diagnostics)
+            return
+        }
+
+        if !split.sawEndBoundary {
+            diagnostics.append(
+                ParseDiagnostic(
+                    severity: .warning,
+                    code: "missing-end-boundary",
+                    detail: "Multipart body has no terminating boundary; parts kept as found."
+                )
+            )
+        }
+
+        part.children = split.parts.map {
+            buildPart(
+                $0,
+                depth: depth + 1,
+                ancestorBoundaries: ancestorBoundaries + [boundary],
+                diagnostics: &diagnostics
+            )
+        }
+    }
+
+    /// Structurally broken multipart: decode the raw body as text so the
+    /// detectors still get to scan whatever is in there.
+    private static func fallBackToText(_ part: inout MIMEPart, diagnostics: inout [ParseDiagnostic]) {
+        let (text, decodeDiagnostics) = decodeTextBody(
+            rawBody: part.rawBody,
+            contentType: part.contentType,
+            transferEncoding: part.firstHeaderValue(named: "Content-Transfer-Encoding")
+        )
+        part.decodedText = text
+        diagnostics += decodeDiagnostics
+    }
+
+    private static func maxDepthDiagnostic(_ depth: Int) -> ParseDiagnostic {
+        ParseDiagnostic(
+            severity: .warning,
+            code: "max-depth-exceeded",
+            detail: "Nested structure at depth \(depth) exceeds the limit of \(Limits.maxNestingDepth); left opaque."
+        )
     }
 
     /// Transfer-decode then charset-decode a text body. Shared with Task 4's
@@ -83,6 +205,15 @@ public struct MIMEParser {
         let bytes = [UInt8](data)
         let cr: UInt8 = 0x0D
         let lf: UInt8 = 0x0A
+
+        // A part with no headers at all begins directly with the blank
+        // separator line — common for the text bodies of simple sub-parts.
+        if bytes.first == lf {
+            return (Data(), Data(bytes.dropFirst()))
+        }
+        if bytes.count >= 2 && bytes[0] == cr && bytes[1] == lf {
+            return (Data(), Data(bytes.dropFirst(2)))
+        }
 
         var i = 0
         while i < bytes.count {

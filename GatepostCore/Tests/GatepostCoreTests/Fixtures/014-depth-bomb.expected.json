@@ -1,0 +1,7 @@
+{
+  "description": "Ten nested multiparts. Recursion must stop at the depth cap with a diagnostic, leaving the deepest node opaque instead of unwinding forever.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ],
+  "parseDiagnostics": ["max-depth-exceeded"]
+}

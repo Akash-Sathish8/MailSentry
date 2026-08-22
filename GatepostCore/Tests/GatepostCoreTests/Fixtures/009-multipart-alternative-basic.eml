@@ -1,0 +1,19 @@
+From: Judy Sender <judy@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Team update
+Date: Mon, 17 Oct 2026 17:00:00 +0000
+Message-ID: <009-multipart-alternative-basic@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="alt-009"
+
+This preamble is ignored by MIME readers.
+--alt-009
+Content-Type: text/plain; charset=utf-8
+
+Plain version of the team update.
+--alt-009
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>HTML version of the team update.</p></body></html>
+--alt-009--
+This epilogue is ignored too.
