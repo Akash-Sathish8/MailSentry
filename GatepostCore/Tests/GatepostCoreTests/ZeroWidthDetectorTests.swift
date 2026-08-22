@@ -1,0 +1,82 @@
+import Foundation
+import Testing
+@testable import GatepostCore
+
+/// Unit coverage for the run rules and evidence rendering that the fixture
+/// corpus can't pin down precisely.
+struct ZeroWidthDetectorTests {
+    private func findings(in text: String) -> [Finding] {
+        ZeroWidthDetector().scanLeaf(text: text, path: [])
+    }
+
+    @Test("Single Set A scalar fires; span is exact")
+    func setAFires() {
+        let result = findings(in: "pay\u{200B}load")
+        #expect(result.count == 1)
+        #expect(result.first?.span.start == 3)
+        #expect(result.first?.span.end == 4)
+        #expect(result.first?.confidence == .high)
+    }
+
+    @Test("Pure Set B runs of length 1-2 stay silent; 3 fires")
+    func setBThreshold() {
+        #expect(findings(in: "a\u{200C}b").isEmpty)
+        #expect(findings(in: "a\u{200C}\u{200D}b").isEmpty)
+        #expect(findings(in: "a\u{200C}\u{200D}\u{200C}b").count == 1)
+    }
+
+    @Test("Emoji ZWJ family sequence and variation selectors stay silent")
+    func emojiSilent() {
+        #expect(findings(in: "👨\u{200D}👩\u{200D}👧\u{200D}👦 and 🚀\u{FE0F}").isEmpty)
+    }
+
+    @Test("Leading BOM alone is exempt; BOM elsewhere fires")
+    func bomHandling() {
+        #expect(findings(in: "\u{FEFF}normal text").isEmpty)
+        #expect(findings(in: "mid\u{FEFF}text").count == 1)
+    }
+
+    @Test("Leading BOM starting a longer run does not mask the run")
+    func bomStartingRunStillFires() {
+        let result = findings(in: "\u{FEFF}\u{200B}\u{200B}text")
+        #expect(result.count == 1)
+    }
+
+    @Test("Findings per part are capped with a rollup summary")
+    func findingsCap() {
+        let text = Array(repeating: "word\u{200B}", count: 50).joined()
+        let result = findings(in: text)
+        #expect(result.count == ZeroWidthDetector.maxFindingsPerPart)
+        #expect(result.last?.summary.contains("further runs") == true)
+    }
+
+    @Test("Excerpt renders collapsed tokens for repeated invisibles")
+    func excerptCollapse() {
+        let text = "before\u{200B}\u{200B}\u{200B}\u{200B}\u{200B}after"
+        let excerpt = EvidenceExcerpt.make(text: text, span: Span(start: 6, end: 11))
+        #expect(excerpt == "before⟨ZWSP×5⟩after")
+    }
+
+    @Test("Excerpt decodes tag-character smuggled ASCII")
+    func excerptDecodesTags() {
+        let smuggled = "hi".unicodeScalars
+            .compactMap { Unicode.Scalar(0xE0000 + $0.value) }
+            .reduce(into: "") { $0.unicodeScalars.append($1) }
+        let text = "visible\(smuggled)end"
+        let result = findings(in: text)
+        #expect(result.first?.evidenceExcerpt?.contains("⟨TAG:\"hi\"⟩") == true)
+    }
+
+    @Test("Excerpt cap holds even for a giant span")
+    func excerptCap() {
+        let text = String(repeating: "\u{200B}", count: 2000) + String(repeating: "x", count: 2000)
+        let excerpt = EvidenceExcerpt.make(text: text, span: Span(start: 0, end: 4000))
+        #expect(excerpt.count <= EvidenceExcerpt.maxLength)
+    }
+
+    @Test("Out-of-bounds span clamps instead of trapping")
+    func spanClamp() {
+        let excerpt = EvidenceExcerpt.make(text: "short", span: Span(start: 3, end: 999))
+        #expect(excerpt.contains("rt"))
+    }
+}

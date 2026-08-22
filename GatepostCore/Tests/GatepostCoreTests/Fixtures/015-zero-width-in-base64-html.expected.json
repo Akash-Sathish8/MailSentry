@@ -1,0 +1,6 @@
+{
+  "description": "Zero-width run hidden inside a base64-encoded text/html alternative — exercises Tasks 3+4+5 end to end (decode, tree walk, detect).",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": true, "spanContains": "Quarterly summary attached" }
+  ]
+}

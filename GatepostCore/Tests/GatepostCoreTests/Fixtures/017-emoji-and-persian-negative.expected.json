@@ -1,0 +1,6 @@
+{
+  "description": "Tricky negative: emoji ZWJ family sequence, variation selector, and Persian text full of legitimate ZWNJ. Must stay silent.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

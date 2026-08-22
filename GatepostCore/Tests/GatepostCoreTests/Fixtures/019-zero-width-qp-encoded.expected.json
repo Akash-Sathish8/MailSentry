@@ -1,0 +1,6 @@
+{
+  "description": "Zero-width space run arriving quoted-printable-encoded (=E2=80=8B) in text/plain, spliced by a QP soft break. Fires after decoding.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": true, "spanContains": "renews automatically" }
+  ]
+}

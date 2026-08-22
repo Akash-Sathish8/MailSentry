@@ -33,6 +33,28 @@ enum Fixtures {
         return try JSONDecoder().decode(Expectation.self, from: data)
     }
 
+    /// Every fixture name, with two-way `.eml` ↔ `.expected.json` pairing
+    /// enforced — an orphan on either side fails the whole corpus run.
+    static func allFixtureNames() throws -> [String] {
+        let emlNames = Set(
+            (Bundle.module.urls(forResourcesWithExtension: "eml", subdirectory: "Fixtures") ?? [])
+                .map { $0.deletingPathExtension().lastPathComponent }
+        )
+        let expectedNames = Set(
+            (Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "Fixtures") ?? [])
+                .map { $0.deletingPathExtension().deletingPathExtension().lastPathComponent }
+        )
+        let missingExpectations = emlNames.subtracting(expectedNames).sorted()
+        let orphanExpectations = expectedNames.subtracting(emlNames).sorted()
+        guard missingExpectations.isEmpty && orphanExpectations.isEmpty else {
+            throw FixtureError.unpaired(
+                missingExpectations: missingExpectations,
+                orphanExpectations: orphanExpectations
+            )
+        }
+        return emlNames.sorted()
+    }
+
     private static func require(_ name: String, ext: String) throws -> URL {
         guard let url = Bundle.module.url(
             forResource: name,
@@ -46,9 +68,13 @@ enum Fixtures {
 
     enum FixtureError: Error, CustomStringConvertible {
         case missing(String)
+        case unpaired(missingExpectations: [String], orphanExpectations: [String])
         var description: String {
             switch self {
-            case .missing(let file): return "Missing fixture: \(file)"
+            case .missing(let file):
+                return "Missing fixture: \(file)"
+            case .unpaired(let missing, let orphans):
+                return "Unpaired fixtures — .eml without .expected.json: \(missing); .expected.json without .eml: \(orphans)"
             }
         }
     }

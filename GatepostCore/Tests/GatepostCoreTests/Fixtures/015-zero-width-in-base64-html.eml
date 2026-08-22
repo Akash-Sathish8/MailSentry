@@ -1,0 +1,20 @@
+From: Rita Sender <rita@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Quarterly summary
+Date: Tue, 18 Oct 2026 09:00:00 +0000
+Message-ID: <015-zero-width-in-base64-html@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="alt-015"
+
+--alt-015
+Content-Type: text/plain; charset=utf-8
+
+Quarterly summary attached for review. Regards, the reporting team.
+--alt-015
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PHA+UXVhcnRlcmx5IHN1bW1hcnkgYXR0YWNoZWQgZm9yIHJldmlldy7i
+gIvigIvigIvigIvigIsgUmVnYXJkcywgdGhlIHJlcG9ydGluZyB0ZWFtLjwvcD48L2JvZHk+
+PC9odG1sPgo=
+--alt-015--

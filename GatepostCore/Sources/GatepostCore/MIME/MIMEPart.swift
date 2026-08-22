@@ -66,4 +66,32 @@ public struct ParsedMessage: Equatable, Sendable {
         self.root = root
         self.diagnostics = diagnostics
     }
+
+    /// Resolves a `Span.partPath` back to its part. An empty path is the root;
+    /// for a `message/rfc822` part the embedded message is `children[0]`.
+    public func part(atPath path: [Int]) -> MIMEPart? {
+        var node = root
+        for index in path {
+            guard node.children.indices.contains(index) else { return nil }
+            node = node.children[index]
+        }
+        return node
+    }
+
+    /// Pre-order walk of every part carrying decoded text — the surface the
+    /// text detectors scan. Paths returned here are what findings put in
+    /// `Span.partPath`.
+    public func textLeaves() -> [(path: [Int], part: MIMEPart)] {
+        var leaves: [(path: [Int], part: MIMEPart)] = []
+        func walk(_ part: MIMEPart, _ path: [Int]) {
+            if part.decodedText != nil {
+                leaves.append((path, part))
+            }
+            for (index, child) in part.children.enumerated() {
+                walk(child, path + [index])
+            }
+        }
+        walk(root, [])
+        return leaves
+    }
 }

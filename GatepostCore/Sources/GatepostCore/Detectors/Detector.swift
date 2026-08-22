@@ -8,15 +8,12 @@ import Foundation
 /// derived centrally in `Verdict`. Detectors are `Sendable` so the scan pipeline
 /// can run them without shared mutable state.
 ///
-/// Concrete detectors arrive in later tasks (ZeroWidth first). This protocol is
-/// the shape they must fit.
+/// Confidence lives on each `Finding`, not here: the spec grades some detectors
+/// per occurrence (hidden-CSS is high only when the hidden text is substantive).
 public protocol Detector: Sendable {
     /// Stable identifier used in `Finding.detectorID`, fixtures, and UI, e.g.
     /// `"zero-width"`.
     static var identifier: String { get }
-
-    /// The confidence tier every finding from this detector carries.
-    static var confidence: Confidence { get }
 
     /// Inspects the message and returns any findings. Must never throw; a
     /// detector that cannot analyze a part simply returns nothing for it.
