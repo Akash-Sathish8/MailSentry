@@ -1,0 +1,6 @@
+{
+  "description": "Benign quoted-printable body: soft break joins a word across lines, lowercase hex em dash, =20-encoded intentional trailing space (kept). Literal transport trailing spaces are covered by unit tests, not fixtures — editors silently strip them.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

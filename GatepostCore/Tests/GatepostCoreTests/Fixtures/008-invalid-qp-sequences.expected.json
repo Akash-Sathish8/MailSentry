@@ -1,0 +1,7 @@
+{
+  "description": "Quoted-printable body with an invalid =ZZ escape (kept verbatim with a diagnostic), a valid soft break, and a dangling = before EOF (the final newline makes it a valid soft break).",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ],
+  "parseDiagnostics": ["invalid-quoted-printable"]
+}

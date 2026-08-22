@@ -1,0 +1,13 @@
+From: Ivan Sender <ivan@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Price list
+Date: Mon, 17 Oct 2026 16:00:00 +0000
+Message-ID: <008-invalid-qp-sequences@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Item A =ZZ costs 5 units.
+Item B costs 3 =
+units when ordered in bulk.
+Dangling escape at end=

@@ -1,0 +1,7 @@
+{
+  "description": "Spec-required wrong-charset fixture: declares us-ascii but the body is UTF-8 with high bytes. Parser must fall back to lossy UTF-8 and record the failure.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ],
+  "parseDiagnostics": ["charset-decode-failed"]
+}

@@ -19,13 +19,14 @@ public struct MIMEParser {
 
     public func parse(_ data: Data) -> ParsedMessage {
         let (headerBytes, bodyBytes) = Self.splitHeadersAndBody(data)
-        let (headers, diagnostics) = HeaderParser.collect(headerBytes)
+        let (headers, headerDiagnostics) = HeaderParser.collect(headerBytes)
+        var diagnostics = headerDiagnostics
 
         let contentType = headers
             .first { $0.name.caseInsensitiveCompare("Content-Type") == .orderedSame }
             .flatMap { ContentType.parse($0.value) }
 
-        let root = MIMEPart(
+        var root = MIMEPart(
             headers: headers,
             contentType: contentType,
             rawBody: bodyBytes,
@@ -33,12 +34,43 @@ public struct MIMEParser {
             children: [],
             // A missing/unrecognized Content-Type defaults to text/plain per MIME,
             // so the root is only opaque when it explicitly names a non-text,
-            // non-multipart type. Body decoding and multipart recursion land in
-            // later tasks; for now the raw body is preserved on the root.
+            // non-multipart type. Multipart recursion lands in Task 4; for now
+            // the raw body is preserved on the root.
             isOpaque: contentType.map { !$0.isText && !$0.isMultipart } ?? false
         )
 
+        // Text leaves get decoded body text; multipart and opaque parts do not.
+        if contentType.map({ $0.isText }) ?? true {
+            let transferEncoding = root.firstHeaderValue(named: "Content-Transfer-Encoding")
+            let (text, decodeDiagnostics) = Self.decodeTextBody(
+                rawBody: bodyBytes,
+                contentType: contentType,
+                transferEncoding: transferEncoding
+            )
+            root.decodedText = text
+            diagnostics += decodeDiagnostics
+        }
+
         return ParsedMessage(root: root, diagnostics: diagnostics)
+    }
+
+    /// Transfer-decode then charset-decode a text body. Shared with Task 4's
+    /// multipart recursion, which calls it once per text leaf.
+    static func decodeTextBody(
+        rawBody: Data,
+        contentType: ContentType?,
+        transferEncoding: String?
+    ) -> (text: String, diagnostics: [ParseDiagnostic]) {
+        let (decoded, transferDiagnostics) = TransferEncoding.decode(rawBody, encoding: transferEncoding)
+        let (text, charsetDiagnostic) = Charset.decode(
+            decoded,
+            // MIME's default is us-ascii, but honoring that would flag ordinary
+            // real-world mail; UTF-8 is its superset and the pragmatic default.
+            declaredLabel: contentType?.charset ?? "utf-8"
+        )
+        var diagnostics = transferDiagnostics
+        if let charsetDiagnostic { diagnostics.append(charsetDiagnostic) }
+        return (text, diagnostics)
     }
 
     // MARK: - Header / body split

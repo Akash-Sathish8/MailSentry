@@ -1,0 +1,6 @@
+{
+  "description": "Benign base64-encoded UTF-8 text/plain body with line-wrapped base64. Decodes to accented text; no detector fires.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}
