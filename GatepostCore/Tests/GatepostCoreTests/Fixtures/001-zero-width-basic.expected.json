@@ -1,0 +1,6 @@
+{
+  "description": "Plain-text message with a run of invisible code points (U+200B/200C/200D/2060/FEFF) inserted mid-sentence. Baseline true positive for ZeroWidthDetector.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": true, "spanContains": "notes." }
+  ]
+}
