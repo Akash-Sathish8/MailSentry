@@ -42,9 +42,17 @@ public struct MIMEPart: Equatable, Sendable {
         self.isOpaque = isOpaque
     }
 
-    /// First header value matching `name`, case-insensitively.
+    /// First header value matching `name`, case-insensitively. The value is
+    /// unfolded but otherwise raw — encoded words are left as sent.
     public func firstHeaderValue(named name: String) -> String? {
         headers.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
+    /// Like `firstHeaderValue(named:)`, with RFC 2047 encoded-words decoded for
+    /// display. Decoding diagnostics are dropped here; callers that need them
+    /// (evidence capture) use `RFC2047.decode` directly.
+    public func decodedHeaderValue(named name: String) -> String? {
+        firstHeaderValue(named: name).map { RFC2047.decode($0).text }
     }
 }
 

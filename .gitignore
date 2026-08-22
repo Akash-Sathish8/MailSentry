@@ -9,5 +9,6 @@ build/
 
 # Swift Package Manager
 .build/
+.build-ci/
 .swiftpm/
 Package.resolved

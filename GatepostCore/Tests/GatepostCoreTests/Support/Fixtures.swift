@@ -15,6 +15,9 @@ enum Fixtures {
 
         var description: String?
         var detectors: [DetectorExpectation]
+        /// Parser diagnostic codes this fixture must produce (malformed-MIME
+        /// fixtures assert their failure mode here).
+        var parseDiagnostics: [String]?
     }
 
     /// Raw bytes of `<name>.eml`.

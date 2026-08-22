@@ -1,0 +1,6 @@
+{
+  "description": "Benign message whose Subject is folded across two lines and built from adjacent RFC 2047 encoded-words (B then Q). Decodes to 'München Meeting — Q3 planning'. No detector should fire.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

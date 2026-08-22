@@ -1,0 +1,6 @@
+{
+  "description": "Strict RFC 5322 CRLF line endings throughout. Locks in the header/body split bug where the blank-line scan matched mid-CRLF and left a trailing \\r on the last header.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ]
+}

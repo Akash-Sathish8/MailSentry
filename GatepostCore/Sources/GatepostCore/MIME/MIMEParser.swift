@@ -4,11 +4,10 @@ import Foundation
 /// throws and never crashes: malformed input yields a partial tree plus
 /// diagnostics.
 ///
-/// This is the skeleton. It splits headers from body, does minimal header
-/// collection (with basic unfolding), and parses `Content-Type`. Proper RFC 5322
-/// header handling (encoded-words, quoted strings, comments), transfer-encoding
-/// and charset decoding, and recursive multipart with depth/size caps are added
-/// in subsequent tasks; each is guarded by its own fixtures.
+/// Header collection lives in `HeaderParser` (RFC 5322 unfolding) with encoded
+/// words handled by `RFC2047`. Transfer-encoding and charset decoding of bodies,
+/// and recursive multipart with depth/size caps, are added in subsequent tasks;
+/// each is guarded by its own fixtures.
 public struct MIMEParser {
     /// Hard caps from the spec, surfaced here so later tasks share one source.
     public enum Limits {
@@ -19,9 +18,8 @@ public struct MIMEParser {
     public init() {}
 
     public func parse(_ data: Data) -> ParsedMessage {
-        var diagnostics: [ParseDiagnostic] = []
         let (headerBytes, bodyBytes) = Self.splitHeadersAndBody(data)
-        let headers = Self.collectHeaders(headerBytes, diagnostics: &diagnostics)
+        let (headers, diagnostics) = HeaderParser.collect(headerBytes)
 
         let contentType = headers
             .first { $0.name.caseInsensitiveCompare("Content-Type") == .orderedSame }
@@ -57,24 +55,17 @@ public struct MIMEParser {
         var i = 0
         while i < bytes.count {
             if bytes[i] == lf {
-                // "\n\n"
+                // The header block ends before this line's terminator, which is
+                // either a bare LF or a CRLF — exclude the CR so no stray \r is
+                // left on the last header line.
+                let headerEnd = (i >= 1 && bytes[i - 1] == cr) ? i - 1 : i
+                // Blank line as "\n" (covers "\n\n" and "\r\n\n")
                 if i + 1 < bytes.count && bytes[i + 1] == lf {
-                    let headers = Data(bytes[0..<i])
-                    let body = Data(bytes[(i + 2)...])
-                    return (headers, body)
+                    return (Data(bytes[0..<headerEnd]), Data(bytes[(i + 2)...]))
                 }
-                // "\n\r\n"
+                // Blank line as "\r\n" (covers "\n\r\n" and "\r\n\r\n")
                 if i + 2 < bytes.count && bytes[i + 1] == cr && bytes[i + 2] == lf {
-                    let headers = Data(bytes[0..<i])
-                    let body = Data(bytes[(i + 3)...])
-                    return (headers, body)
-                }
-                // "\r\n\r\n" — detect when we're sitting on the first LF of the pair
-                if i >= 1 && bytes[i - 1] == cr
-                    && i + 2 < bytes.count && bytes[i + 1] == cr && bytes[i + 2] == lf {
-                    let headers = Data(bytes[0..<(i - 1)])
-                    let body = Data(bytes[(i + 3)...])
-                    return (headers, body)
+                    return (Data(bytes[0..<headerEnd]), Data(bytes[(i + 3)...]))
                 }
             }
             i += 1
@@ -82,70 +73,4 @@ public struct MIMEParser {
         return (data, Data())
     }
 
-    // MARK: - Minimal header collection
-
-    /// Collects headers into name/value pairs with basic unfolding (continuation
-    /// lines beginning with space or tab are joined to the previous value).
-    /// Full RFC 5322 semantics — encoded-words, quoted strings, comments — are a
-    /// later task; this is enough for the skeleton to expose Subject/From/etc.
-    static func collectHeaders(_ data: Data, diagnostics: inout [ParseDiagnostic]) -> [MIMEPart.Header] {
-        guard let text = String(data: data, encoding: .utf8)
-            ?? String(data: data, encoding: .isoLatin1) else {
-            diagnostics.append(
-                ParseDiagnostic(
-                    severity: .warning,
-                    code: "undecodable-header-block",
-                    detail: "Header block was not decodable as UTF-8 or ISO-8859-1."
-                )
-            )
-            return []
-        }
-
-        var headers: [MIMEPart.Header] = []
-        // Normalize CRLF to LF so folding logic has one case to handle.
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(
-            separator: "\n",
-            omittingEmptySubsequences: false
-        )
-
-        for rawLine in lines {
-            let line = String(rawLine)
-            if line.isEmpty { continue }
-
-            if line.first == " " || line.first == "\t" {
-                // Continuation of the previous header.
-                if !headers.isEmpty {
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    headers[headers.count - 1].value += " " + trimmed
-                } else {
-                    diagnostics.append(
-                        ParseDiagnostic(
-                            severity: .warning,
-                            code: "orphan-continuation-line",
-                            detail: "Header block began with a folded continuation line."
-                        )
-                    )
-                }
-                continue
-            }
-
-            guard let colon = line.firstIndex(of: ":") else {
-                diagnostics.append(
-                    ParseDiagnostic(
-                        severity: .warning,
-                        code: "malformed-header-line",
-                        detail: "Header line without a colon was skipped."
-                    )
-                )
-                continue
-            }
-
-            let name = String(line[line.startIndex..<colon])
-            let value = String(line[line.index(after: colon)...])
-                .trimmingCharacters(in: .whitespaces)
-            headers.append(MIMEPart.Header(name: name, value: value))
-        }
-
-        return headers
-    }
 }

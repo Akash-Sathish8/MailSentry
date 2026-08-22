@@ -1,0 +1,7 @@
+{
+  "description": "Header block contains a line with no colon (not a continuation). The parser must skip it with a diagnostic and still parse every valid header around it.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false }
+  ],
+  "parseDiagnostics": ["malformed-header-line"]
+}
