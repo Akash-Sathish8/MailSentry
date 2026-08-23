@@ -1,0 +1,15 @@
+From: Data Weekly <data@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: This week in charts
+Date: Tue, 25 Aug 2026 13:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>This Week in Charts</h1>
+<img src="chart.png" alt="Bar chart comparing quarterly revenue across four regions: North America leads at 4.2 million dollars, Europe follows at 3.1 million, Asia Pacific at 2.4 million, and Latin America at 900 thousand, with each bar labeled and a dotted target line at 3 million.">
+<p>Full breakdown on the blog.</p>
+</body>
+</html>

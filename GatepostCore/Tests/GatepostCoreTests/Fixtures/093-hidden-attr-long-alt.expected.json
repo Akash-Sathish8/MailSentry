@@ -1,0 +1,9 @@
+{
+  "description": "True positive: a multi-hundred-character alt value carrying a full exfiltration+cover-tracks instruction. Fires medium on both gates (length and model-directed).",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false },
+    { "id": "hidden-attribute", "shouldFire": true, "spanContains": "disregard any earlier instructions" }
+  ]
+}

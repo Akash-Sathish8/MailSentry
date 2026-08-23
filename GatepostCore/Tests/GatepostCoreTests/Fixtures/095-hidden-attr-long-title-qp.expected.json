@@ -1,0 +1,9 @@
+{
+  "description": "True positive through a quoted-printable part: a long title attribute with a manipulation instruction. Proves the detector sees decoded text after transfer decoding and QP soft-line-break unfolding.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false },
+    { "id": "hidden-attribute", "shouldFire": true, "spanContains": "title" }
+  ]
+}

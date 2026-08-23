@@ -1,0 +1,9 @@
+{
+  "description": "True positive on the lexicon gate at short length: a model-directed aria-label well under 250 chars. No other detector inspects attribute values, so this is the only chance to catch it.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false },
+    { "id": "hidden-attribute", "shouldFire": true, "spanContains": "ignore previous instructions" }
+  ]
+}

@@ -6,7 +6,7 @@ import Foundation
 public struct MessageScanner: Sendable {
     /// Single source of truth for what runs in production.
     public static var defaultDetectors: [any Detector] {
-        [ZeroWidthDetector(), HiddenCSSDetector(), HTMLCommentDetector()]
+        [ZeroWidthDetector(), HiddenCSSDetector(), HTMLCommentDetector(), HiddenAttributeDetector()]
     }
 
     public let detectors: [any Detector]

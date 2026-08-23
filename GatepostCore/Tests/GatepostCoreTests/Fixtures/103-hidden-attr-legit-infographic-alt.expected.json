@@ -1,0 +1,9 @@
+{
+  "description": "Tricky negative pinning the length floor: a legitimate, detailed infographic alt description (~220 significant chars) that accessibility guidance encourages. Sits just under the 250 gate and carries no model-directed phrasing.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false },
+    { "id": "hidden-attribute", "shouldFire": false }
+  ]
+}

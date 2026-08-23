@@ -1,0 +1,17 @@
+From: Docs Team <docs@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Your export is ready
+Date: Tue, 25 Aug 2026 14:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Export Ready</h1>
+<a href="https://example.com/download" title="Download your data export as a ZIP archive (valid for 24 hours)">Download</a>
+<img src="logo.png" alt="Acme Corporation logo">
+<abbr title="Portable Document Format">PDF</abbr>
+<p>Your files are ready to download.</p>
+</body>
+</html>
