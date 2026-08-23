@@ -44,6 +44,11 @@ struct FindingsListView: View {
                     }
                     .keyboardShortcut("r", modifiers: .command)
                 }
+                ToolbarItem {
+                    SettingsLink {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
             }
         } detail: {
             if let record = model.records.first(where: { $0.id == selection }) {

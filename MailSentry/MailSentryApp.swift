@@ -17,5 +17,9 @@ struct MailSentryApp: App {
                 Button("Welcome to MailSentry") { showOnboarding = true }
             }
         }
+
+        Settings {
+            SettingsView()
+        }
     }
 }
