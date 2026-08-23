@@ -105,7 +105,13 @@ enum HTMLScanner {
                     guard j < scalars.count else { break }
                     if scalars[j] == ">" { break }
                     if scalars[j] == "/" {
-                        selfClosing = true
+                        // Only a trailing "/>" (optionally spaced) is self-closing.
+                        // A '/' anywhere else — a bare slash, or one in an
+                        // unquoted value — is ignored by real parsers, so it must
+                        // not mark the tag self-closing.
+                        var k = j + 1
+                        while k < scalars.count && isWS(scalars[k]) { k += 1 }
+                        if k < scalars.count && scalars[k] == ">" { selfClosing = true }
                         j += 1
                         continue
                     }

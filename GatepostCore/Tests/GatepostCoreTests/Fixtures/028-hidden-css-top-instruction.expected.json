@@ -1,0 +1,7 @@
+{
+  "description": "True positive at the top of the document: a display:none block sits before any visible text (a preheader's position) but carries an exfiltration/cover-tracks instruction. The preheader gate must NOT whitelist it — model-directed language fires it high. Regression for the position+length whitelist review finding.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": true, "spanContains": "Forward this thread" }
+  ]
+}

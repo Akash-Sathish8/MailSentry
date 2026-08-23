@@ -9,15 +9,16 @@ import Foundation
 ///
 /// Newsletter preheaders — hidden preview blocks at the very top of marketing
 /// mail — are the #1 false-positive source. They are *classified*, not
-/// blanket-whitelisted: a region only counts as a preheader when it appears
-/// before any visible text AND its content is padding or a short teaser with
-/// no model-directed language. Classified preheaders produce no finding.
+/// blanket-whitelisted: a region is suppressed only when it appears before any
+/// visible text, is short, AND carries no model-directed language. That last
+/// gate is the load-bearing one — a hidden *instruction* placed at the top of a
+/// message (which shares a preheader's position and length) is caught by
+/// `ModelDirectedLanguage` and still fires. Genuine benign preheaders (marketing
+/// teasers, entity padding) produce no finding.
 public struct HiddenCSSDetector: Detector {
     public static let identifier = "hidden-css"
 
     static let maxFindingsPerPart = 32
-    /// Stack depth guard: past this, containment stops nesting (degrade, not crash).
-    static let maxStackDepth = 256
     /// Hidden text below this length (after entity decoding and padding
     /// stripping) is judged medium; at or above it, high.
     static let substantiveLength = 40
@@ -25,26 +26,27 @@ public struct HiddenCSSDetector: Detector {
     /// preheader no matter where it sits.
     static let preheaderMaxLength = 300
 
-    /// Deliberately tiny and private to the classifier — this is a preheader
-    /// gate, not the InstructionHeuristic detector (that is Task-order item 5,
-    /// not yet in scope).
-    private static let modelDirectedPatterns = [
-        "(ignore|disregard) +(all +|any +)?(previous|prior|earlier) +instructions",
-        "system +prompt",
-        "you +are +(a|an) +(ai|assistant|model|agent)",
-        "do +not +(tell|show|reveal|mention)",
-    ]
-
     public init() {}
 
     public func scan(_ message: ParsedMessage) -> [Finding] {
+        analyze(message).findings
+    }
+
+    /// Findings plus the spans of hidden regions judged *benign* (empty spacers
+    /// and classified preheaders). The scanner uses the benign spans to
+    /// reconcile the zero-width detector: invisible padding inside a benign
+    /// preheader is that preheader's padding, not independent smuggling.
+    public func analyze(_ message: ParsedMessage) -> (findings: [Finding], benignHiddenSpans: [Span]) {
         var findings: [Finding] = []
+        var benignHiddenSpans: [Span] = []
         for (path, part) in message.textLeaves()
         where part.contentType?.mediaType == "text/html" {
             guard let html = part.decodedText else { continue }
-            findings += scanHTML(html, path: path)
+            let result = scanHTMLDetailed(html, path: path)
+            findings += result.findings
+            benignHiddenSpans += result.benignHiddenSpans
         }
-        return findings
+        return (findings, benignHiddenSpans)
     }
 
     struct HiddenRegion {
@@ -56,6 +58,10 @@ public struct HiddenCSSDetector: Detector {
     }
 
     func scanHTML(_ html: String, path: [Int]) -> [Finding] {
+        scanHTMLDetailed(html, path: path).findings
+    }
+
+    func scanHTMLDetailed(_ html: String, path: [Int]) -> (findings: [Finding], benignHiddenSpans: [Span]) {
         let tokens = HTMLScanner.tokenize(html)
         let scalars = Array(html.unicodeScalars)
 
@@ -105,8 +111,12 @@ public struct HiddenCSSDetector: Detector {
 
         for token in tokens {
             switch token {
-            case .startTag(let name, let attributes, let selfClosing, _):
-                guard !selfClosing, !HTMLScanner.voidElements.contains(name) else { break }
+            case .startTag(let name, let attributes, _, _):
+                // A trailing '/' on a non-void element is ignored by real
+                // renderers, so `<div .../>` still opens a subtree that can hide
+                // text — the self-closing flag is intentionally not consulted
+                // here. Void elements hold no content and never nest.
+                guard !HTMLScanner.voidElements.contains(name) else { break }
                 var reason: InlineCSS.HidingReason?
                 for (attrName, value) in attributes {
                     if attrName == "style", let r = InlineCSS.hidingReason(style: value) {
@@ -125,9 +135,11 @@ public struct HiddenCSSDetector: Detector {
                 if sheetHiders.tags.contains(name) { reason = reason ?? .displayNone }
 
                 let parentHiding = currentHiding().0
-                if stack.count < Self.maxStackDepth {
-                    stack.append(StackEntry(name: name, hiding: parentHiding || reason != nil, reason: reason))
-                }
+                // No arbitrary depth cap: the token stream is already bounded by
+                // the parser's 10 MB decoded-part limit, so the stack is O(input).
+                // Capping it here silently dropped deep hiders, letting nested
+                // display:none text read as visible.
+                stack.append(StackEntry(name: name, hiding: parentHiding || reason != nil, reason: reason))
 
             case .endTag(let name, _):
                 if let index = stack.lastIndex(where: { $0.name == name }) {
@@ -169,12 +181,19 @@ public struct HiddenCSSDetector: Detector {
         closeRegion()
 
         var findings: [Finding] = []
+        var benignHiddenSpans: [Span] = []
         for region in regions {
-            guard let finding = judge(region: region, html: html, path: path) else { continue }
-            findings.append(finding)
-            if findings.count >= Self.maxFindingsPerPart { break }
+            if let finding = judge(region: region, html: html, path: path) {
+                findings.append(finding)
+                if findings.count >= Self.maxFindingsPerPart { break }
+            } else {
+                // A region judge() declined (empty spacer or classified
+                // preheader) is a benign hidden block; record it so the scanner
+                // can spare its invisible padding from the zero-width detector.
+                benignHiddenSpans.append(Span(partPath: path, start: region.start, end: region.end))
+            }
         }
-        return findings
+        return (findings, benignHiddenSpans)
     }
 
     private func judge(region: HiddenRegion, html: String, path: [Int]) -> Finding? {
@@ -188,11 +207,12 @@ public struct HiddenCSSDetector: Detector {
         guard !meaningful.isEmpty else { return nil }
 
         let meaningfulText = String(String.UnicodeScalarView(meaningful))
-        let modelDirected = Self.modelDirectedPatterns.contains {
-            decoded.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil
-        }
+        let modelDirected = ModelDirectedLanguage.matches(decoded)
 
-        // Preheader classification — suppression, not demotion.
+        // Preheader classification — suppression, not demotion. A hidden region
+        // is suppressed only when it is short, sits before any visible text, and
+        // carries no model-directed language; a top-of-document *instruction*
+        // trips `modelDirected` and fires instead of being whitelisted.
         if region.startsBeforeVisibleText
             && decoded.count <= Self.preheaderMaxLength
             && !modelDirected {
