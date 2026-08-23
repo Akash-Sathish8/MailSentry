@@ -3,28 +3,35 @@ import SwiftUI
 
 struct FindingsListView: View {
     @Bindable var model: FindingsModel
+    @State private var statusModel = StatusModel()
     @State private var selection: FindingRecord.ID?
+    @State private var showEnableSteps = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationSplitView {
-            Group {
-                if !model.storeAvailable {
-                    ContentUnavailableView(
-                        "Shared Storage Unavailable",
-                        systemImage: "externaldrive.badge.exclamationmark",
-                        description: Text("MailSentry could not open its app-group container. Run the app from a signed build.")
-                    )
-                } else if model.records.isEmpty {
-                    ContentUnavailableView(
-                        "No Findings",
-                        systemImage: "checkmark.shield",
-                        description: Text("Messages flagged by the Mail extension will appear here.")
-                    )
-                } else {
-                    List(model.records, selection: $selection) { record in
-                        FindingRow(record: record)
-                            .tag(record.id)
+            VStack(spacing: 0) {
+                if model.storeAvailable {
+                    StatusView(state: statusModel.state) { showEnableSteps = true }
+                }
+                Group {
+                    if !model.storeAvailable {
+                        ContentUnavailableView(
+                            "Shared Storage Unavailable",
+                            systemImage: "externaldrive.badge.exclamationmark",
+                            description: Text("MailSentry could not open its app-group container. Run the app from a signed build.")
+                        )
+                    } else if model.records.isEmpty {
+                        ContentUnavailableView(
+                            "No Findings",
+                            systemImage: "checkmark.shield",
+                            description: Text("Messages flagged by the Mail extension will appear here.")
+                        )
+                    } else {
+                        List(model.records, selection: $selection) { record in
+                            FindingRow(record: record)
+                                .tag(record.id)
+                        }
                     }
                 }
             }
@@ -32,7 +39,7 @@ struct FindingsListView: View {
             .navigationTitle("Findings")
             .toolbar {
                 ToolbarItem {
-                    Button(action: model.reload) {
+                    Button(action: reloadAll) {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
                     .keyboardShortcut("r", modifiers: .command)
@@ -47,8 +54,31 @@ struct FindingsListView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.reload() }
+            if phase == .active { reloadAll() }
         }
+        .sheet(isPresented: $showEnableSteps) {
+            enableStepsSheet
+        }
+    }
+
+    private func reloadAll() {
+        model.reload()
+        statusModel.reload()
+    }
+
+    private var enableStepsSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Enable MailSentry in Mail")
+                .font(.title2.bold())
+            EnableStepsView()
+            HStack {
+                Spacer()
+                Button("Done") { showEnableSteps = false }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
     }
 }
 
