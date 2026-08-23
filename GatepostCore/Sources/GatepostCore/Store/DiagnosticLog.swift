@@ -18,6 +18,12 @@ public struct DiagnosticLog: Sendable {
     /// Rotation threshold; one generation (`.1`) is kept.
     public static let maxBytes = 1_048_576
 
+    /// Serializes append + rotate across the process. Mail invokes `decideAction`
+    /// concurrently during a batch download, and each invocation makes its own
+    /// `DiagnosticLog`; without this, unsynchronized seek-to-end writes interleave
+    /// or clobber each other and rotation races the writers.
+    private static let writeQueue = DispatchQueue(label: "com.akashsathish.mailsentry.diagnosticlog")
+
     public init(fileURL: URL) {
         self.fileURL = fileURL
     }
@@ -33,15 +39,17 @@ public struct DiagnosticLog: Sendable {
         let line = "\(timestamp) \(level.rawValue) \(code)\(detail.isEmpty ? "" : " \(detail)")\n"
         let directory = fileURL.deletingLastPathComponent()
 
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        rotateIfNeeded()
+        Self.writeQueue.sync {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            rotateIfNeeded()
 
-        if let handle = try? FileHandle(forWritingTo: fileURL) {
-            defer { try? handle.close() }
-            _ = try? handle.seekToEnd()
-            try? handle.write(contentsOf: Data(line.utf8))
-        } else {
-            try? Data(line.utf8).write(to: fileURL, options: .atomic)
+            if let handle = try? FileHandle(forWritingTo: fileURL) {
+                defer { try? handle.close() }
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: Data(line.utf8))
+            } else {
+                try? Data(line.utf8).write(to: fileURL, options: .atomic)
+            }
         }
     }
 

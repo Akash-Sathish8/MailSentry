@@ -64,13 +64,38 @@ public struct FindingStore: Sendable {
         try FileManager.default.removeItem(at: directory)
     }
 
-    /// Removes records older than the retention window (judged by scan time).
-    /// `retentionDays` nil means keep forever.
+    /// Removes records older than the retention window. `retentionDays` nil means
+    /// keep forever.
+    ///
+    /// Enumerates files directly rather than only decoded records: a corrupt or
+    /// future-schema file cannot be decoded, but its message-derived excerpts
+    /// must still not outlive retention. Such files are judged by their
+    /// filesystem modification date instead of a `scannedAt` we cannot read.
     public func prune(retentionDays: Int?, now: Date = Date()) {
         guard let retentionDays else { return }
         let cutoff = now.addingTimeInterval(-Double(retentionDays) * 24 * 3600)
-        for record in loadAll() where record.scannedAt < cutoff {
-            try? FileManager.default.removeItem(at: fileURL(for: record))
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey]
+        ) else { return }
+
+        let decoder = Self.decoder()
+        for url in urls where url.pathExtension == "json" {
+            let age: Date
+            if let data = try? Data(contentsOf: url),
+               let record = try? decoder.decode(FindingRecord.self, from: data) {
+                age = record.scannedAt
+            } else if let mtime = try? url.resourceValues(
+                forKeys: [.contentModificationDateKey]).contentModificationDate {
+                age = mtime
+            } else {
+                // No timestamp available at all: treat as expired rather than
+                // immortal, so undatable junk cannot accumulate forever.
+                age = .distantPast
+            }
+            if age < cutoff {
+                try? FileManager.default.removeItem(at: url)
+            }
         }
     }
 }

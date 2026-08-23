@@ -63,7 +63,10 @@ public struct FindingRecord: Codable, Equatable, Sendable {
         receivedAt: Date? = nil,
         scannedAt: Date = Date()
     ) -> FindingRecord {
-        let topFinding = verdict.findings.max { $0.confidence < $1.confidence }
+        let digest = SHA256.digest(of: raw)
+        let fingerprint = digest.map { String(format: "%02x", $0) }.joined()
+        let cappedFindings = Self.capEvidence(verdict.findings)
+        let topFinding = cappedFindings.max { $0.confidence < $1.confidence }
 
         var rawExcerpt: String?
         if let finding = topFinding,
@@ -80,16 +83,55 @@ public struct FindingRecord: Codable, Equatable, Sendable {
         }
 
         return FindingRecord(
+            // Derived from the fingerprint, not random: the store keys files by
+            // fingerprint and overwrites on rescan, so a stable id keeps the app's
+            // list identity and open-detail selection from churning when Mail
+            // re-invokes the handler for the same message.
+            id: UUID(fingerprintDigest: digest),
             messageIDHeader: parsed.root.firstHeaderValue(named: "Message-ID"),
             subject: subject ?? parsed.root.decodedHeaderValue(named: "Subject"),
             sender: sender ?? parsed.root.decodedHeaderValue(named: "From"),
             receivedAt: receivedAt,
             scannedAt: scannedAt,
-            messageFingerprint: SHA256.hexDigest(of: raw),
+            messageFingerprint: fingerprint,
             recommendedAction: verdict.recommendedAction,
-            findings: verdict.findings,
+            findings: cappedFindings,
             sanitizedEvidenceExcerpt: topFinding?.evidenceExcerpt,
             rawExcerpt: rawExcerpt
         )
+    }
+
+    /// Keeps per-finding excerpts within a combined budget, highest confidence
+    /// first; findings past the budget keep their span and summary but drop the
+    /// message-derived excerpt text. Preserves the original finding order.
+    private static func capEvidence(_ findings: [Finding]) -> [Finding] {
+        var budget = EvidenceExcerpt.maxTotalPerRecord
+        var keepExcerpt = Set<Int>()
+        let byConfidence = findings.indices.sorted {
+            findings[$0].confidence > findings[$1].confidence
+        }
+        for index in byConfidence {
+            let length = findings[index].evidenceExcerpt?.count ?? 0
+            if length <= budget {
+                keepExcerpt.insert(index)
+                budget -= length
+            }
+        }
+        return findings.enumerated().map { index, finding in
+            guard !keepExcerpt.contains(index) else { return finding }
+            var trimmed = finding
+            trimmed.evidenceExcerpt = nil
+            return trimmed
+        }
+    }
+}
+
+private extension UUID {
+    /// Builds a stable UUID from the first 16 bytes of a message digest.
+    init(fingerprintDigest digest: [UInt8]) {
+        var b = Array(digest.prefix(16))
+        while b.count < 16 { b.append(0) }
+        self = UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+                           b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
     }
 }
