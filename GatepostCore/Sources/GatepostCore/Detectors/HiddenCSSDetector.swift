@@ -198,15 +198,9 @@ public struct HiddenCSSDetector: Detector {
 
     private func judge(region: HiddenRegion, html: String, path: [Int]) -> Finding? {
         let decoded = HTMLEntities.decode(region.content)
-        let meaningful = decoded.unicodeScalars.filter { scalar in
-            !InvisibleCharacters.isInvisible(scalar)
-                && scalar.value != 0xA0
-                && !CharacterSet.whitespacesAndNewlines.contains(scalar)
-        }
+        let meaningfulText = SignificantText.string(in: decoded)
         // Empty spacers, tracking-pixel wrappers, entity-padding runs: never a finding.
-        guard !meaningful.isEmpty else { return nil }
-
-        let meaningfulText = String(String.UnicodeScalarView(meaningful))
+        guard !meaningfulText.isEmpty else { return nil }
         let modelDirected = ModelDirectedLanguage.matches(decoded)
 
         // Preheader classification — suppression, not demotion. A hidden region
