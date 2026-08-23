@@ -16,33 +16,45 @@ public struct MessageScanner: Sendable {
         self.detectors = detectors
     }
 
+    /// The production detectors the user has left enabled. The corpus runner
+    /// keeps using the full default set; only the extension filters.
+    public static func enabledDetectors(settings: Settings) -> [any Detector] {
+        defaultDetectors.filter { settings.isDetectorEnabled(type(of: $0).identifier) }
+    }
+
     public func scan(_ raw: Data) -> Verdict {
         scan(parsed: MIMEParser().parse(raw))
     }
 
     public func scan(parsed: ParsedMessage) -> Verdict {
+        // The hidden-region analysis feeds cross-detector reconciliation, so it
+        // is computed independently of whether hidden-css is in `detectors`:
+        // turning hidden-css off must not make zero-width or instruction-heuristic
+        // start firing on preheader padding or hidden model-directed text.
+        let reconciles = detectors.contains {
+            let id = type(of: $0).identifier
+            return id == HiddenCSSDetector.identifier
+                || id == ZeroWidthDetector.identifier
+                || id == InstructionHeuristic.identifier
+        }
+        let hiddenAnalysis = reconciles
+            ? HiddenCSSDetector().analyze(parsed)
+            : (findings: [], benignHiddenSpans: [])
+
         var findings: [Finding] = []
-        var benignHiddenSpans: [Span] = []
         for detector in detectors {
-            // The HiddenCSS detector also reports the spans of hidden regions it
-            // judged benign (preheaders, empty spacers). Combining detectors is
-            // the scanner's job, so the one cross-detector reconciliation lives
-            // here rather than leaking into either detector.
-            if let css = detector as? HiddenCSSDetector {
-                let result = css.analyze(parsed)
-                findings += result.findings
-                benignHiddenSpans += result.benignHiddenSpans
+            if detector is HiddenCSSDetector {
+                findings += hiddenAnalysis.findings // reuse; don't scan twice
             } else {
                 findings += detector.scan(parsed)
             }
         }
+
         // Reconciliations across detectors live here, not in any one detector.
-        let hiddenCSSSpans = findings
-            .filter { $0.detectorID == HiddenCSSDetector.identifier }
-            .map(\.span)
+        let hiddenCSSSpans = hiddenAnalysis.findings.map(\.span)
         findings = findings.filter {
             Self.keep(finding: $0,
-                      benignHiddenSpans: benignHiddenSpans,
+                      benignHiddenSpans: hiddenAnalysis.benignHiddenSpans,
                       hiddenCSSSpans: hiddenCSSSpans,
                       parsed: parsed)
         }

@@ -68,6 +68,9 @@ enum DetectorDisplay {
         switch id {
         case "zero-width": return "Invisible characters"
         case "hidden-css": return "CSS-hidden text"
+        case "html-comment": return "Hidden HTML comment"
+        case "hidden-attribute": return "Hidden attribute text"
+        case "instruction-heuristic": return "AI-directed phrasing"
         default: return id
         }
     }

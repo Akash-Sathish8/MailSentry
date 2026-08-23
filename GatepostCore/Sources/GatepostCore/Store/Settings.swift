@@ -39,4 +39,22 @@ public struct Settings: Sendable {
     public func setRetentionDays(_ days: Int?) {
         defaults.set(days ?? 0, forKey: Self.retentionDaysKey)
     }
+
+    // MARK: - Per-detector toggles
+
+    public static func detectorEnabledKey(_ id: String) -> String {
+        "detector.\(id).enabled"
+    }
+
+    /// A detector is on unless the user explicitly turned it off. The unset case
+    /// must read as `true` — plain `bool(forKey:)` returns false for a missing
+    /// key, which would silently disable every detector on a fresh install.
+    public func isDetectorEnabled(_ id: String) -> Bool {
+        let key = Self.detectorEnabledKey(id)
+        return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)
+    }
+
+    public func setDetectorEnabled(_ id: String, _ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.detectorEnabledKey(id))
+    }
 }

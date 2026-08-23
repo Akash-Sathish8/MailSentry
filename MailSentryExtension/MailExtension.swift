@@ -41,7 +41,12 @@ nonisolated final class MessageActionHandler: NSObject, MEMessageActionHandler {
             let start = clock.now
 
             let parsed = MIMEParser().parse(rawData)
-            let verdict = MessageScanner().scan(parsed: parsed)
+            // Read enabled detectors per scan: the settings suite lives in the
+            // app group and the user may toggle detectors at any time. A suite
+            // read is cheap, so there is no staleness to manage.
+            let scanner = MessageScanner(
+                detectors: MessageScanner.enabledDetectors(settings: Settings()))
+            let verdict = scanner.scan(parsed: parsed)
             let plan = ActionPlan.make(
                 verdict: verdict,
                 junkMoveEnabled: Settings().junkMoveEnabled

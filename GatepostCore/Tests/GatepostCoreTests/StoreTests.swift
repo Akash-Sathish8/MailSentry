@@ -198,4 +198,52 @@ struct SettingsTests {
         settings.setRetentionDays(nil)
         #expect(settings.retentionDays == nil)
     }
+
+    @Test("Detectors default enabled; toggle round-trips")
+    func detectorToggles() {
+        let suite = "gatepost-detector-toggle-tests-\(UUID().uuidString)"
+        let settings = Settings(suiteName: suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+
+        // Unset must read as enabled — a fresh install runs every detector.
+        #expect(settings.isDetectorEnabled("hidden-css") == true)
+        #expect(settings.isDetectorEnabled("instruction-heuristic") == true)
+
+        settings.setDetectorEnabled("hidden-css", false)
+        #expect(settings.isDetectorEnabled("hidden-css") == false)
+        #expect(settings.isDetectorEnabled("zero-width") == true)
+
+        settings.setDetectorEnabled("hidden-css", true)
+        #expect(settings.isDetectorEnabled("hidden-css") == true)
+    }
+
+    @Test("enabledDetectors filters by settings")
+    func enabledDetectorsFiltered() {
+        let suite = "gatepost-enabled-detectors-tests-\(UUID().uuidString)"
+        let settings = Settings(suiteName: suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+
+        #expect(MessageScanner.enabledDetectors(settings: settings).count
+                == MessageScanner.defaultDetectors.count)
+
+        settings.setDetectorEnabled("instruction-heuristic", false)
+        let ids = MessageScanner.enabledDetectors(settings: settings)
+            .map { type(of: $0).identifier }
+        #expect(!ids.contains("instruction-heuristic"))
+        #expect(ids.contains("zero-width"))
+    }
+
+    @Test("Disabling hidden-css does not make zero-width fire on preheader padding")
+    func reconciliationPreserved() throws {
+        // Fixture 020 is a benign zwnj/nbsp preheader: zero-width's run sits
+        // inside a hidden region HiddenCSS classifies benign, so it is dropped.
+        // That reconciliation must survive hidden-css being toggled off.
+        let raw = try Fixtures.rawMessage("020-newsletter-zwnj-nbsp-preheader")
+        let parsed = MIMEParser().parse(raw)
+
+        let withoutCSS = MessageScanner(detectors: [ZeroWidthDetector(), InstructionHeuristic()])
+        let verdict = withoutCSS.scan(parsed: parsed)
+        #expect(!verdict.findings.contains { $0.detectorID == "zero-width" })
+        #expect(!verdict.findings.contains { $0.detectorID == "hidden-css" })
+    }
 }
