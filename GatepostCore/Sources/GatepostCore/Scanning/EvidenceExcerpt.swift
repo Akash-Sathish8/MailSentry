@@ -10,6 +10,12 @@ import Foundation
 enum EvidenceExcerpt {
     static let maxLength = 500
     static let contextScalars = 120
+    /// Ceiling on the *combined* length of all evidence excerpts persisted in one
+    /// record. `maxLength` caps a single excerpt; without a total cap a message
+    /// with many hidden regions could persist tens of KB of message-derived text
+    /// (the spec's "~500 chars total" intent). `FindingRecord.make` enforces this
+    /// by keeping excerpts for the highest-confidence findings first.
+    static let maxTotalPerRecord = 2000
 
     static func make(text: String, span: Span) -> String {
         let scalars = Array(text.unicodeScalars)
@@ -32,9 +38,18 @@ enum EvidenceExcerpt {
             var budget = maxLength - spanText.count
             if left.count + right.count > budget {
                 let half = budget / 2
-                if left.count > half { left = "…" + String(left.suffix(half - 1)) }
+                // `keep` reserves one character for the ellipsis; when the budget
+                // is 0 or 1 it collapses to nothing rather than a negative count
+                // (suffix/prefix trap on negatives).
+                if left.count > half {
+                    let keep = max(0, half - 1)
+                    left = keep == 0 ? "" : "…" + String(left.suffix(keep))
+                }
                 budget -= left.count
-                if right.count > budget { right = String(right.prefix(max(0, budget - 1))) + "…" }
+                if right.count > budget {
+                    let keep = max(0, budget - 1)
+                    right = keep == 0 ? "" : String(right.prefix(keep)) + "…"
+                }
             }
         }
 
