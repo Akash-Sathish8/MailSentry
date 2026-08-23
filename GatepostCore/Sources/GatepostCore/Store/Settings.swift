@@ -1,0 +1,42 @@
+import Foundation
+
+/// Settings shared between app and extension via app-group UserDefaults.
+///
+/// v1 has exactly one behavioral setting: junk-move ("automatic quarantine" in
+/// user-facing copy), default OFF per spec. Until the settings UI lands
+/// post-review it is togglable only via `defaults write` on the suite.
+public struct Settings: Sendable {
+    public static let junkMoveEnabledKey = "junkMoveEnabled"
+    public static let retentionDaysKey = "retentionDays"
+
+    /// nil suite falls back to the standard defaults — used by tests with
+    /// throwaway suite names, never in production.
+    public let suiteName: String?
+
+    public init(suiteName: String? = AppGroup.identifier) {
+        self.suiteName = suiteName
+    }
+
+    private var defaults: UserDefaults {
+        suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+    }
+
+    public var junkMoveEnabled: Bool {
+        defaults.bool(forKey: Self.junkMoveEnabledKey) // unset → false, the spec default
+    }
+
+    public func setJunkMoveEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.junkMoveEnabledKey)
+    }
+
+    /// Retention window in days; nil (unset or non-positive) = keep forever.
+    /// Spec offers 7/30/forever; the store treats any positive value uniformly.
+    public var retentionDays: Int? {
+        let value = defaults.integer(forKey: Self.retentionDaysKey)
+        return value > 0 ? value : nil
+    }
+
+    public func setRetentionDays(_ days: Int?) {
+        defaults.set(days ?? 0, forKey: Self.retentionDaysKey)
+    }
+}

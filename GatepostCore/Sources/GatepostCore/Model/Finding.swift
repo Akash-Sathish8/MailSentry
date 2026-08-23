@@ -2,10 +2,11 @@ import Foundation
 
 /// A single piece of evidence produced by one detector.
 ///
-/// The `evidenceExcerpt` is the only message-derived text MailSentry persists.
-/// It is a short, sanitized window around the span with the hidden content made
-/// visible (e.g. zero-width runs rendered as their code points). Full message
-/// bodies are never stored — see `FindingRecord` (added in a later task).
+/// The `evidenceExcerpt` is a short, sanitized window around the span with the
+/// hidden content made visible (e.g. zero-width runs rendered as their code
+/// points). Alongside `FindingRecord.rawExcerpt` (a capped window of wire
+/// bytes), these excerpts are the only message-derived text MailSentry ever
+/// persists — full message bodies never are.
 public struct Finding: Codable, Equatable, Sendable {
     /// Stable detector identifier, e.g. `"zero-width"`. Matches `Detector.identifier`.
     public var detectorID: String
