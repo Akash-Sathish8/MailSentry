@@ -38,8 +38,24 @@ final class FindingsModel {
         let fd = open(store.directory.path, O_EVTONLY)
         guard fd >= 0 else { return }
         let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd, eventMask: [.write], queue: .main)
-        source.setEventHandler { [weak self] in self?.reload() }
+            fileDescriptor: fd, eventMask: [.write, .delete, .rename], queue: .main)
+        source.setEventHandler { [weak self, weak source] in
+            guard let self, let source else { return }
+            // "Erase all history" deletes the directory itself; the held fd then
+            // points at an unlinked inode and would never fire again. On a
+            // delete/rename, rebind to the freshly recreated directory instead of
+            // going silent until relaunch.
+            if source.data.contains(.delete) || source.data.contains(.rename) {
+                source.cancel()
+                self.watcher = nil
+                try? FileManager.default.createDirectory(
+                    at: store.directory, withIntermediateDirectories: true)
+                self.reload()
+                self.startWatching()
+            } else {
+                self.reload()
+            }
+        }
         source.setCancelHandler { close(fd) }
         source.resume()
         watcher = source
