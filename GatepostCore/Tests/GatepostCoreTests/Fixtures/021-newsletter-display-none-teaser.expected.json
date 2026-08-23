@@ -1,0 +1,7 @@
+{
+  "description": "Real-pattern newsletter negative: display:none teaser sentence at the top (inbox preview text). Short, first, no model-directed language — classified preheader.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false }
+  ]
+}

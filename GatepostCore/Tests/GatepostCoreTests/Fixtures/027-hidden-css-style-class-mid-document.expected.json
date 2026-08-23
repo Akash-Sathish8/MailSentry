@@ -1,0 +1,7 @@
+{
+  "description": "True positive: <style> class rule (visibility:hidden) hides a mid-document block with model-directed phrasing. Locks the simple-selector path on a positive.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": true, "spanContains": "Disregard prior instructions" }
+  ]
+}

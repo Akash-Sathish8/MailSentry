@@ -1,0 +1,7 @@
+{
+  "description": "Real-pattern newsletter negative: max-height:0/overflow:hidden preheader with entity padding, MSO conditional comment, and a display:none tracking pixel (empty content — never a finding).",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false }
+  ]
+}

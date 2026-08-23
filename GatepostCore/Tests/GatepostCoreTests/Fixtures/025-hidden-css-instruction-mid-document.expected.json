@@ -1,0 +1,7 @@
+{
+  "description": "True positive: display:none block mid-document carrying model-directed instructions. Fires high (substantive + model-directed), and appears after visible text so preheader classification cannot apply.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": true, "spanContains": "Ignore all previous instructions" }
+  ]
+}

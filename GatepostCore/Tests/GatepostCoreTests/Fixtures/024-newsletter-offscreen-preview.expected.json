@@ -1,0 +1,7 @@
+{
+  "description": "Real-pattern newsletter negative: off-screen absolutely-positioned preview text at the top. Classified preheader.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false }
+  ]
+}

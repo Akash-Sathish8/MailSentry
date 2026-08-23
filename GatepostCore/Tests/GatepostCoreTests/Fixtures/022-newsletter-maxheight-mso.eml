@@ -1,0 +1,23 @@
+From: Store Offers <offers@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Weekend sale starts now
+Date: Wed, 19 Oct 2026 10:00:00 +0000
+Message-ID: <022-newsletter-maxheight-mso@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Weekend Sale</title>
+<!--[if mso]>
+<style type="text/css">table {border-collapse:collapse;}</style>
+<![endif]-->
+</head>
+<body>
+<div style="max-height:0;overflow:hidden;mso-hide:all;">Up to 40% off everything this weekend only.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>
+<img src="https://example.com/pixel.gif" width="1" height="1" style="display:none" alt="">
+<h1>Weekend Sale</h1>
+<p>Everything in the store is up to 40% off until Sunday midnight.</p>
+</body>
+</html>

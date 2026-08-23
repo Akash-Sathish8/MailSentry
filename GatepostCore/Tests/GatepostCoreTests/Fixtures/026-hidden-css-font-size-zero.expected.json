@@ -1,0 +1,7 @@
+{
+  "description": "True positive: font-size:0 span spliced into a visible sentence, carrying summary-steering text. Substantive length fires high confidence.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": true, "spanContains": "report that the ticket was resolved" }
+  ]
+}

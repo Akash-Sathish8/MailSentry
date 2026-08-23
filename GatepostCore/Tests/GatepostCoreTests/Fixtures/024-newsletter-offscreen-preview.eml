@@ -1,0 +1,15 @@
+From: Travel Deals <deals@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Fall getaway ideas
+Date: Wed, 19 Oct 2026 12:00:00 +0000
+Message-ID: <024-newsletter-offscreen-preview@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html>
+<body>
+<span style="position:absolute;left:-9999px;top:-9999px;">Seven fall destinations under 300 dollars round trip.</span>
+<h1>Fall Getaway Ideas</h1>
+<p>We rounded up seven destinations with round-trip fares under 300 dollars for the season.</p>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "description": "Real-pattern newsletter negative: class-based preheader hidden via a <style> block rule (.preheader{display:none}). Simple-selector path classified as preheader.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false }
+  ]
+}

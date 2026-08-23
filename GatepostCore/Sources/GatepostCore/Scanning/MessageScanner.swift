@@ -5,9 +5,9 @@ import Foundation
 /// through this type, so what ships is what the tests exercise.
 public struct MessageScanner: Sendable {
     /// Single source of truth for what runs in production. Detectors join this
-    /// list as their tasks land (hidden-css in Task 6).
+    /// list as their tasks land (3–5 come after the Task 8 review).
     public static var defaultDetectors: [any Detector] {
-        [ZeroWidthDetector()]
+        [ZeroWidthDetector(), HiddenCSSDetector()]
     }
 
     public let detectors: [any Detector]

@@ -1,0 +1,23 @@
+From: Community Update <community@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: New from the community
+Date: Wed, 19 Oct 2026 11:00:00 +0000
+Message-ID: <023-newsletter-style-block-preheader@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html>
+<head>
+<style type="text/css">
+  body { font-family: Arial, sans-serif; }
+  .preheader { display: none !important; }
+  .footer { color: #999999; }
+</style>
+</head>
+<body>
+<div class="preheader">Five community projects worth your attention this week.</div>
+<h1>Community Roundup</h1>
+<p>Five projects caught our eye this week. Here they are, with notes from their maintainers.</p>
+<p class="footer">You are receiving this because you joined the community list.</p>
+</body>
+</html>

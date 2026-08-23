@@ -1,0 +1,7 @@
+{
+  "description": "Real-pattern newsletter negative: display:none preheader containing only &zwnj;&nbsp; entity padding. Classified as preheader — no finding from either detector.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false }
+  ]
+}

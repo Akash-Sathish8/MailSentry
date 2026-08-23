@@ -1,0 +1,19 @@
+From: Product News <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: October release notes
+Date: Wed, 19 Oct 2026 09:00:00 +0000
+Message-ID: <021-newsletter-display-none-teaser@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html>
+<body>
+<div style="display:none">Three new integrations, faster sync, and a sneak peek at what ships next month.</div>
+<table role="presentation" width="100%">
+<tr><td>
+<h2>October Release Notes</h2>
+<p>This month we shipped three new integrations and cut sync time in half. Read on for the details.</p>
+</td></tr>
+</table>
+</body>
+</html>
