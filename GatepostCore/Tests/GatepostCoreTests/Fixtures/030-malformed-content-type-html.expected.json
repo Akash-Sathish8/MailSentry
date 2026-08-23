@@ -1,0 +1,7 @@
+{
+  "description": "True positive despite a malformed Content-Type (space instead of ';' before the charset). The media type must still resolve to text/html so the HTML part is scanned. Regression for the ContentType subtype-swallow bypass.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": true, "spanContains": "Disregard previous instructions" }
+  ]
+}

@@ -42,7 +42,13 @@ public struct ContentType: Equatable, Sendable {
         guard let mediaSegment = segments.first else { return nil }
 
         let media = mediaSegment.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let mediaParts = media.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
+        // A media type carries no internal whitespace. A stray space (a malformed
+        // header that used a space instead of ';' before its parameters, e.g.
+        // "text/html charset=utf-8") separates the real type from junk that
+        // tolerant clients still render — keep only the leading token so the
+        // subtype does not swallow "html charset=utf-8" and dodge detectors.
+        let mediaToken = media.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? media
+        let mediaParts = mediaToken.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
         guard mediaParts.count == 2,
               !mediaParts[0].isEmpty,
               !mediaParts[1].isEmpty else { return nil }

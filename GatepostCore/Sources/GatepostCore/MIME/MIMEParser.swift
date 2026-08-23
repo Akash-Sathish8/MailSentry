@@ -20,6 +20,15 @@ public struct MIMEParser {
     public func parse(_ data: Data) -> ParsedMessage {
         var diagnostics: [ParseDiagnostic] = []
         let root = Self.buildPart(data, depth: 0, ancestorBoundaries: [], diagnostics: &diagnostics)
+        // Subject/From are surfaced for display via `decodedHeaderValue`, which
+        // decodes encoded-words lazily and drops any charset-fallback warning.
+        // Attribute that warning to the parse here so an unknown-charset header
+        // is recorded, matching the body-decode path.
+        for name in ["Subject", "From"] {
+            if let raw = root.firstHeaderValue(named: name), raw.contains("=?") {
+                diagnostics += RFC2047.decode(raw).diagnostics
+            }
+        }
         return ParsedMessage(root: root, diagnostics: diagnostics)
     }
 
@@ -59,10 +68,20 @@ public struct MIMEParser {
                 diagnostics.append(maxDepthDiagnostic(depth))
                 return part
             }
+            // The embedded message's wire bytes may themselves be transfer-
+            // encoded (base64/QP). RFC 2045 restricts message/* to 7bit/8bit/
+            // binary, but real senders violate that; decode first so a base64-
+            // wrapped embedded message parses into real headers and text rather
+            // than opaque noise a detector cannot read.
+            let (embedded, transferDiagnostics) = TransferEncoding.decode(
+                bodyBytes,
+                encoding: part.firstHeaderValue(named: "Content-Transfer-Encoding")
+            )
+            diagnostics += transferDiagnostics
             // The embedded message becomes the single child; its own structure
             // (possibly multipart) unfolds beneath it.
             part.children = [
-                buildPart(bodyBytes, depth: depth + 1, ancestorBoundaries: ancestorBoundaries, diagnostics: &diagnostics)
+                buildPart(embedded, depth: depth + 1, ancestorBoundaries: ancestorBoundaries, diagnostics: &diagnostics)
             ]
             return part
         }
