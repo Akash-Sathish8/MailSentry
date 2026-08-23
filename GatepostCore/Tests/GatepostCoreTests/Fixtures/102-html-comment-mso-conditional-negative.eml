@@ -1,0 +1,19 @@
+From: Store Updates <store@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Your cart is waiting
+Date: Mon, 24 Aug 2026 14:20:00 +0000
+Message-ID: <102-html-comment-mso-conditional-negative@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
+<div style="max-width:600px;margin:0 auto">
+<h1>Still thinking it over?</h1>
+<p>The items in your cart are selling quickly this season.</p>
+</div>
+<!--[if mso]></td></tr></table><![endif]-->
+</body>
+</html>

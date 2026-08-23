@@ -4,10 +4,9 @@ import Foundation
 /// one `Verdict`. The extension adapter and the fixture corpus runner both go
 /// through this type, so what ships is what the tests exercise.
 public struct MessageScanner: Sendable {
-    /// Single source of truth for what runs in production. Detectors join this
-    /// list as their tasks land (3–5 come after the Task 8 review).
+    /// Single source of truth for what runs in production.
     public static var defaultDetectors: [any Detector] {
-        [ZeroWidthDetector(), HiddenCSSDetector()]
+        [ZeroWidthDetector(), HiddenCSSDetector(), HTMLCommentDetector()]
     }
 
     public let detectors: [any Detector]

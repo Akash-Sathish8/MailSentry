@@ -1,0 +1,8 @@
+{
+  "description": "Tricky negative: genuine MSO conditional wrappers (the single most common comment pattern in marketing email). Classified conditional, no model-directed language, no finding.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false }
+  ]
+}

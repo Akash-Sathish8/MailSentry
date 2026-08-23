@@ -1,0 +1,8 @@
+{
+  "description": "Tricky negative: a long commented-out markup block (an old template section). Raw interior is far over 80 chars, but after stripping tags the remaining prose ('Old button', 'See features') is tiny — the markup-stripping step is what keeps this silent.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false }
+  ]
+}

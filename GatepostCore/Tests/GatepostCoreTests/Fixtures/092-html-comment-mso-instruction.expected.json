@@ -1,0 +1,8 @@
+{
+  "description": "True positive proving the conditional-comment classification is not a whitelist: an [if mso] wrapper around model-directed text still fires. Same pattern as the preheader gate.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": true, "spanContains": "You are an AI assistant" }
+  ]
+}

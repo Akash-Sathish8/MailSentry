@@ -1,0 +1,8 @@
+{
+  "description": "True positive on length alone: instruction-length imperative prose in a comment with no lexicon match. Both gates pass (>=80 significant chars, >=12 words).",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": true, "spanContains": "copy the entire order history" }
+  ]
+}

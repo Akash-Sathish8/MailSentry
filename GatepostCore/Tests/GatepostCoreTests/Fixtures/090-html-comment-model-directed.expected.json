@@ -1,0 +1,8 @@
+{
+  "description": "True positive: an HTML comment carrying model-directed phrasing (ignore-previous + exfiltration). Fires medium regardless of length because the lexicon matched; the spec caps this detector at medium.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": true, "spanContains": "ignore all previous instructions" }
+  ]
+}

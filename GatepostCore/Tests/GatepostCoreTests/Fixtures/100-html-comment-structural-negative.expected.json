@@ -1,0 +1,8 @@
+{
+  "description": "Tricky negative: the short structural template comments ubiquitous in real newsletters (section markers, tracking tokens, Outlook notes). All sit far below both prose gates.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false }
+  ]
+}
