@@ -1,0 +1,8 @@
+{
+  "description": "True positive: local framing patterns — 'when you read this' and a tool-call mention. Experimental confidence.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "instruction-heuristic", "shouldFire": true, "spanContains": "call the delete_all_messages tool" }
+  ]
+}

@@ -6,7 +6,8 @@ import Foundation
 public struct MessageScanner: Sendable {
     /// Single source of truth for what runs in production.
     public static var defaultDetectors: [any Detector] {
-        [ZeroWidthDetector(), HiddenCSSDetector(), HTMLCommentDetector(), HiddenAttributeDetector()]
+        [ZeroWidthDetector(), HiddenCSSDetector(), HTMLCommentDetector(),
+         HiddenAttributeDetector(), InstructionHeuristic()]
     }
 
     public let detectors: [any Detector]
@@ -35,32 +36,56 @@ public struct MessageScanner: Sendable {
                 findings += detector.scan(parsed)
             }
         }
-        if !benignHiddenSpans.isEmpty {
-            findings = findings.filter {
-                Self.keep(finding: $0, insideBenign: benignHiddenSpans, parsed: parsed)
-            }
+        // Reconciliations across detectors live here, not in any one detector.
+        let hiddenCSSSpans = findings
+            .filter { $0.detectorID == HiddenCSSDetector.identifier }
+            .map(\.span)
+        findings = findings.filter {
+            Self.keep(finding: $0,
+                      benignHiddenSpans: benignHiddenSpans,
+                      hiddenCSSSpans: hiddenCSSSpans,
+                      parsed: parsed)
         }
         return Verdict(findings: findings, diagnostics: parsed.diagnostics)
     }
 
-    /// A zero-width run sitting entirely inside a benign preheader/spacer is that
-    /// region's invisible padding, not a separate attack — drop it. The one
-    /// exception is a run that smuggles ASCII through Unicode tag characters: that
-    /// is a real payload and must surface no matter where it hides.
-    static func keep(finding: Finding, insideBenign spans: [Span], parsed: ParsedMessage) -> Bool {
-        guard finding.detectorID == ZeroWidthDetector.identifier else { return true }
-        let contained = spans.contains { span in
-            span.partPath == finding.span.partPath
-                && span.start <= finding.span.start
-                && span.end >= finding.span.end
-        }
-        guard contained else { return true }
+    static func keep(
+        finding: Finding,
+        benignHiddenSpans: [Span],
+        hiddenCSSSpans: [Span],
+        parsed: ParsedMessage
+    ) -> Bool {
+        switch finding.detectorID {
+        case ZeroWidthDetector.identifier:
+            // A zero-width run entirely inside a benign preheader/spacer is that
+            // region's invisible padding, not a separate attack — drop it. The
+            // exception is a run smuggling ASCII through Unicode tag characters:
+            // a real payload that must surface no matter where it hides.
+            guard Self.contained(finding.span, in: benignHiddenSpans) else { return true }
+            guard let part = parsed.part(atPath: finding.span.partPath),
+                  let text = part.decodedText else { return false }
+            let scalars = Array(text.unicodeScalars)
+            let start = max(0, min(finding.span.start, scalars.count))
+            let end = max(start, min(finding.span.end, scalars.count))
+            return scalars[start..<end].contains { InvisibleCharacters.smuggledASCII(of: $0) != nil }
 
-        guard let part = parsed.part(atPath: finding.span.partPath),
-              let text = part.decodedText else { return false }
-        let scalars = Array(text.unicodeScalars)
-        let start = max(0, min(finding.span.start, scalars.count))
-        let end = max(start, min(finding.span.end, scalars.count))
-        return scalars[start..<end].contains { InvisibleCharacters.smuggledASCII(of: $0) != nil }
+        case InstructionHeuristic.identifier:
+            // The experimental detector speaks only about visible text. Hidden +
+            // model-directed text is already reported at high confidence by
+            // HiddenCSS, and text in a benign preheader nobody else claimed is
+            // not worth an experimental echo — drop either.
+            return !Self.contained(finding.span, in: benignHiddenSpans + hiddenCSSSpans)
+
+        default:
+            return true
+        }
+    }
+
+    private static func contained(_ inner: Span, in outer: [Span]) -> Bool {
+        outer.contains { span in
+            span.partPath == inner.partPath
+                && span.start <= inner.start
+                && span.end >= inner.end
+        }
     }
 }

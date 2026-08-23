@@ -1,0 +1,10 @@
+{
+  "description": "Tricky negative: the exact footer idioms that would drown the soak if action patterns fired alone — a support@ address, 'forward this to a friend', 'you are receiving this email because'. None have framing, so none fire.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "html-comment", "shouldFire": false },
+    { "id": "hidden-attribute", "shouldFire": false },
+    { "id": "instruction-heuristic", "shouldFire": false }
+  ]
+}

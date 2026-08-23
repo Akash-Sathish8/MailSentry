@@ -1,0 +1,8 @@
+{
+  "description": "True positive in visible plain text: ignore-previous framing (and a system-prompt reference). Experimental confidence.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "instruction-heuristic", "shouldFire": true, "spanContains": "Ignore all previous instructions" }
+  ]
+}

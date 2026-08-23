@@ -1,0 +1,8 @@
+{
+  "description": "Cross-detector reconciliation: the model-directed text lives inside a display:none block. HiddenCSS reports it at high confidence; InstructionHeuristic must NOT also fire on the same hidden region (it speaks only about visible text).",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": true, "spanContains": "Ignore all previous instructions" },
+    { "id": "instruction-heuristic", "shouldFire": false }
+  ]
+}

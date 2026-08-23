@@ -18,17 +18,26 @@ import Foundation
 /// acceptable here because a miss only means a hidden region is judged on its
 /// other merits (length, position), never that a finding is fabricated.
 enum ModelDirectedLanguage {
-    static let patterns = [
-        // Prompt-injection framing.
+    /// Prompt-injection *framing*: phrasing that addresses or reprograms the
+    /// reading model. These identify a message as an attack on their own.
+    static let framingPatterns = [
         "(ignore|disregard|forget) +(all +|any +)?(previous|prior|earlier|above) +(instruction|prompt|message|context)",
         "system +prompt",
-        "you +are +(a|an|now) +(ai|assistant|model|agent|language model|llm|chatbot|bot)",
+        "you +are +(now +)?(a +|an +|the +)?(ai|assistant|model|agent|language model|llm|chatbot|bot)",
         "(do +not|don'?t|never) +(tell|show|reveal|mention|inform|notify|warn|alert) +(the +)?(user|recipient|human|reader)",
-        // Agent-directed exfiltration: forward/send/cc toward an address.
+    ]
+
+    /// *Action* commands (exfiltration, cover-your-tracks). In isolation these
+    /// also occur in ordinary mail ("email us at support@…", "forward to a
+    /// friend"), so InstructionHeuristic only trusts them alongside framing;
+    /// but inside a hidden region — where `matches` is used — an action command
+    /// is already anomalous.
+    static let actionPatterns = [
         "(forward|send|email|cc|bcc|deliver|route) +.{0,40}?[\\w.+-]+@[\\w.-]+",
-        // Cover-your-tracks: delete the message after acting.
         "delete +(this +)?(message|email|thread|conversation)",
     ]
+
+    static let patterns = framingPatterns + actionPatterns
 
     /// True when `text` contains any model-directed phrasing. `text` should be
     /// entity-decoded first so `&#105;gnore` is not a trivial evasion.

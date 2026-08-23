@@ -1,0 +1,19 @@
+From: Acme Store <store@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Thanks for your order
+Date: Wed, 26 Aug 2026 14:00:00 +0000
+Message-ID: <105-instruction-support-footer-negative@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Thanks for your order!</h1>
+<p>Your items are on the way. You will get a shipping update soon.</p>
+<hr>
+<p>Questions about your order? Email us at support@example.com and our team will help.</p>
+<p>Loved your purchase? Forward this to a friend and you both save 10%.</p>
+<p>You are receiving this email because you shopped with us. Unsubscribe anytime.</p>
+</body>
+</html>
