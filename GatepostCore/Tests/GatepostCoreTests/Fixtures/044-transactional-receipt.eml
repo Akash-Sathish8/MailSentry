@@ -1,0 +1,16 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Your receipt #77120
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Receipt</h1>
+<p>Thanks for your purchase. Order #77120 total $42.00.</p>
+<table><tr><td>Notebook</td><td>$12.00</td></tr><tr><td>Pens</td><td>$30.00</td></tr></table>
+<p>Questions? Contact support@example.com.</p>
+</body>
+</html>

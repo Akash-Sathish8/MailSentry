@@ -1,0 +1,16 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Daily update
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><style>.preheader{display:none;max-height:0}</style></head>
+<body>
+<div class="preheader">A short preview of today's update.</div>
+<h1>Daily Update</h1>
+<p>Today we shipped two small improvements you asked for.</p>
+</body>
+</html>

@@ -1,0 +1,16 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Monthly digest
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<div style="display:none">Preview one: the summary.</div>
+<div style="display:none">&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<h1>Monthly Digest</h1>
+<p>A calm month with steady progress across the board.</p>
+</body>
+</html>

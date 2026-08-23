@@ -1,0 +1,15 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Docs
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Docs</h1>
+<a href="https://example.com/x" title="Open the getting-started guide">Start here</a>
+<abbr title="Frequently Asked Questions">FAQ</abbr>
+</body>
+</html>

@@ -19,7 +19,7 @@ import Testing
 struct CorpusTests {
     @Test("Every .eml has an .expected.json and vice versa")
     func pairingIsComplete() throws {
-        #expect(try Fixtures.allFixtureNames().count >= 19)
+        #expect(try Fixtures.allFixtureNames().count >= 60)
     }
 
     @Test("Fixture corpus", arguments: try! Fixtures.allFixtureNames())

@@ -1,0 +1,14 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Team news
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Team News 🎉</h1>
+<p>We­are cele­brating a big mile­stone today. 👨‍👩‍👧 Thanks all!</p>
+</body>
+</html>

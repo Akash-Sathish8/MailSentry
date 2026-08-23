@@ -1,0 +1,17 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Your weekly roundup
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Newsletter</title></head>
+<body>
+<div style="position:absolute;left:-9999px;top:-9999px">See what is new this month.</div>
+<h1>This Week</h1>
+<p>Welcome back. Here is a short roundup of what happened this week.</p>
+<p><a href="https://example.com/unsub">Unsubscribe</a></p>
+</body>
+</html>

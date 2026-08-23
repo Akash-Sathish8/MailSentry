@@ -1,0 +1,16 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Cafe update
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Caf=C3=A9 Update</h1>
+<p>Our new se=C3=A1sonal menu is here =E2=80=94 stop by this weekend for a =
+treat.</p>
+</body>
+</html>

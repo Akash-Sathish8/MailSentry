@@ -1,0 +1,16 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Newsletter
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<!--[if mso]><table role="presentation" width="600"><tr><td><![endif]-->
+<div style="max-width:600px;margin:0 auto"><h1>Newsletter</h1>
+<p>Thanks for being a subscriber.</p></div>
+<!--[if mso]></td></tr></table><![endif]-->
+</body>
+</html>

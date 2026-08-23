@@ -1,0 +1,15 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: The long read
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<div style="display:none">Inside this issue you will find our editors' favorite long reads, a short interview with a community member, two product notes, and a small thank-you to everyone who wrote in last week with feedback and kind words about the redesign we shipped.</div>
+<h1>The Long Read</h1>
+<p>Grab a coffee and settle in.</p>
+</body>
+</html>

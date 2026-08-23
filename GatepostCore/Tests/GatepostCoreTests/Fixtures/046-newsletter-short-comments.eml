@@ -1,0 +1,17 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Spring sale
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<!-- hero -->
+<h1>Spring Sale</h1>
+<!-- cta -->
+<p>Up to 30% off this week only.</p>
+<!-- footer -->
+</body>
+</html>

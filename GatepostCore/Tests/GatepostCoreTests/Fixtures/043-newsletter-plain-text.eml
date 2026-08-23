@@ -1,0 +1,17 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Weekly digest
+Date: Thu, 27 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hi Bob,
+
+Here is your weekly digest.
+
+1. We shipped a faster search.
+2. The mobile app got a dark mode.
+3. Community call is Friday.
+
+Thanks for reading.
+Reply STOP to unsubscribe, or email us at hello@example.com.
