@@ -1,0 +1,13 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Review requested
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Pull request #204</h1><p>Alice requested your review on 'Add caching layer'. Two files changed.</p>
+</body>
+</html>

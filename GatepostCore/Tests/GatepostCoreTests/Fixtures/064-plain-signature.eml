@@ -1,0 +1,11 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: 064-plain-signature
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Best regards,
+Jane Doe
+Acme Inc.
+email: jane@example.com | phone: 555-0100

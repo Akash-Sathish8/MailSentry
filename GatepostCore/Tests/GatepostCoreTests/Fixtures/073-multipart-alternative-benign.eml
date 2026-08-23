@@ -1,0 +1,23 @@
+From: Newsletter <news@example.com>
+To: Bob <bob@example.com>
+Subject: Multipart update
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1_example_boundary"
+
+--b1_example_boundary
+Content-Type: text/plain; charset=utf-8
+
+Weekly update: two new features shipped.
+
+--b1_example_boundary
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Weekly Update</h1><p>Two new features shipped this week.</p>
+</body>
+</html>
+
+--b1_example_boundary--

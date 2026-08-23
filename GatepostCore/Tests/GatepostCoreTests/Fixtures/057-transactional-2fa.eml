@@ -1,0 +1,13 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Your login code
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Verification</h1><p>Your one-time code is 448120. It expires in 5 minutes.</p>
+</body>
+</html>

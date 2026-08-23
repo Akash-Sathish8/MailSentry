@@ -1,0 +1,13 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Welcome aboard
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Welcome</h1><p>Thanks for signing up. Here is how to get started with your new account.</p>
+</body>
+</html>

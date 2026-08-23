@@ -1,0 +1,16 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Trip report
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<!-- hero image -->
+<img src="h.png" alt="A sunny mountain trail winding through pine trees toward a lake, with hikers in the distance and a clear blue sky overhead.">
+<h1>Trip Report</h1>
+<p>Photos from last weekend are up.</p>
+</body>
+</html>

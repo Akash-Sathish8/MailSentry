@@ -1,0 +1,13 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: 063-plain-list
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Shopping list:
+1. Milk
+2. Bread
+3. Coffee
+
+See you soon.

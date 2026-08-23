@@ -1,0 +1,13 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Your order shipped
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>On its way</h1><p>Order #91 ships today, arriving Tuesday. Track it in your account.</p>
+</body>
+</html>

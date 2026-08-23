@@ -1,0 +1,13 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Update
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<div style="width:1px;height:1px;overflow:hidden">Preview text here.</div><h1>Update</h1><p>Here is what is new this week for you.</p>
+</body>
+</html>

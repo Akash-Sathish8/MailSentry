@@ -1,0 +1,11 @@
+From: Newsletter <news@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: 060-plain-digest
+Date: Fri, 28 Aug 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Daily digest:
+- 4 new signups
+- 2 support tickets closed
+- Deploy succeeded at 14:02
