@@ -126,17 +126,7 @@ struct MultipartTests {
         #expect(child?.isOpaque == true)
     }
 
-    @Test("Truncating a multipart fixture at any offset never crashes the parser")
-    func truncationFuzz() throws {
-        let data = try Fixtures.rawMessage("010-nested-alternative-inside-mixed")
-        // Every 7th offset keeps runtime sane while covering all regions.
-        var offset = 0
-        while offset < data.count {
-            _ = MIMEParser().parse(data.prefix(offset))
-            offset += 7
-        }
-        // Also parse pure garbage.
-        _ = MIMEParser().parse(Data((0..<512).map { UInt8(truncatingIfNeeded: $0 &* 37 &+ 11) }))
-        #expect(Bool(true), "reaching here means no trap")
-    }
+    // Truncation fuzzing now lives in FuzzTests, which cuts every fixture at
+    // every stride offset (plus byte flips, boundary/header corruption, and
+    // charset lies) rather than one fixture at every 7th byte.
 }
