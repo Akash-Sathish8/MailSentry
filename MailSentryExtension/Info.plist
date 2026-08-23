@@ -2,8 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleDisplayName</key>
+	<string>MailSentry</string>
 	<key>NSExtension</key>
 	<dict>
+		<key>NSExtensionAttributes</key>
+		<dict>
+			<!-- Mail filters candidates by declared capability, not just the
+			     extension point — without this the extension registers with
+			     PlugInKit but never appears in Mail's Extensions pane. Declare
+			     only what MailExtension actually vends. -->
+			<key>MEExtensionCapabilities</key>
+			<array>
+				<string>MEMessageActionHandler</string>
+			</array>
+		</dict>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.email.extension</string>
 		<key>NSExtensionPrincipalClass</key>
