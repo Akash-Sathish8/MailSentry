@@ -69,11 +69,13 @@ public struct MessageScanner: Sendable {
     ) -> Bool {
         switch finding.detectorID {
         case ZeroWidthDetector.identifier:
-            // A zero-width run entirely inside a benign preheader/spacer is that
-            // region's invisible padding, not a separate attack — drop it. The
-            // exception is a run smuggling ASCII through Unicode tag characters:
-            // a real payload that must surface no matter where it hides.
-            guard Self.contained(finding.span, in: benignHiddenSpans) else { return true }
+            // A zero-width run entirely inside any hidden region — a benign
+            // preheader/spacer or a region hidden-css already reported — is that
+            // region's invisible padding, not a separate attack, so drop it and
+            // let the one hidden-css finding represent the region. The exception
+            // is a run smuggling ASCII through Unicode tag characters: a real
+            // payload that must surface no matter where it hides.
+            guard Self.contained(finding.span, in: benignHiddenSpans + hiddenCSSSpans) else { return true }
             guard let part = parsed.part(atPath: finding.span.partPath),
                   let text = part.decodedText else { return false }
             let scalars = Array(text.unicodeScalars)

@@ -19,11 +19,10 @@ public struct HiddenCSSDetector: Detector {
     public static let identifier = "hidden-css"
 
     static let maxFindingsPerPart = 32
-    /// Hidden text below this length (after entity decoding and padding
-    /// stripping) is judged medium; at or above it, high.
-    static let substantiveLength = 40
     /// Preheader teaser text is short by design; longer hidden text is not a
-    /// preheader no matter where it sits.
+    /// preheader no matter where it sits. Measured on *significant* characters
+    /// (padding stripped) — real preheaders bury a ~60-char teaser under
+    /// hundreds of invisible padding scalars, which must not push them over.
     static let preheaderMaxLength = 300
 
     public init() {}
@@ -204,20 +203,24 @@ public struct HiddenCSSDetector: Detector {
         let modelDirected = ModelDirectedLanguage.matches(decoded)
 
         // Preheader classification — suppression, not demotion. A hidden region
-        // is suppressed only when it is short, sits before any visible text, and
-        // carries no model-directed language; a top-of-document *instruction*
-        // trips `modelDirected` and fires instead of being whitelisted.
+        // is suppressed only when its significant (padding-stripped) text is
+        // short, it sits before any visible text, and it carries no
+        // model-directed language; a top-of-document *instruction* trips
+        // `modelDirected` and fires instead of being whitelisted.
         if region.startsBeforeVisibleText
-            && decoded.count <= Self.preheaderMaxLength
+            && meaningfulText.count <= Self.preheaderMaxLength
             && !modelDirected {
             return nil
         }
 
-        let substantive = meaningfulText.count >= Self.substantiveLength || modelDirected
+        // Red is reserved for AI-directed hidden text — that is the actual
+        // threat. Legitimate senders hide substantive text too (tracking blocks,
+        // long teasers), so hidden-but-not-directed text is medium/orange, not a
+        // dangerous flag.
         let span = Span(partPath: path, start: region.start, end: region.end)
         return Finding(
             detectorID: Self.identifier,
-            confidence: substantive ? .high : .medium,
+            confidence: modelDirected ? .high : .medium,
             span: span,
             summary: "Text hidden via \(region.reason.rawValue) (\(meaningfulText.count) significant characters)"
                 + (modelDirected ? "; contains model-directed phrasing" : ""),

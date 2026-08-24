@@ -108,15 +108,18 @@ struct HiddenCSSDetectorTests {
         HiddenCSSDetector().scanHTML(html, path: [])
     }
 
-    @Test("Hidden region span points at the source text; confidence grades by substance")
+    @Test("Confidence grades by AI-directedness, not length: hidden-but-benign is medium")
     func spanAndConfidence() {
+        // Red is reserved for AI-directed hidden text; substantive-but-benign
+        // hidden text (marketing teasers, tracking blocks) is medium/orange no
+        // matter how long — this is the soak false-positive fix.
         let short = findings(in: "<p>visible intro text</p><div style=\"display:none\">hi</div>")
         #expect(short.count == 1)
         #expect(short.first?.confidence == .medium, "short non-directed hidden text is medium")
 
         let long = findings(in: "<p>visible intro text</p><div style=\"display:none\">"
-            + String(repeating: "hidden payload ", count: 5) + "</div>")
-        #expect(long.first?.confidence == .high)
+            + String(repeating: "hidden payload ", count: 20) + "</div>")
+        #expect(long.first?.confidence == .medium, "long non-directed hidden text is still medium")
     }
 
     @Test("Model-directed phrasing forces high confidence regardless of length")

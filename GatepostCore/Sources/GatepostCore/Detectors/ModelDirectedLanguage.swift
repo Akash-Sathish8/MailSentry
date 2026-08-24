@@ -25,6 +25,11 @@ enum ModelDirectedLanguage {
         "system +prompt",
         "you +are +(now +)?(a +|an +|the +)?(ai|assistant|model|agent|language model|llm|chatbot|bot)",
         "(do +not|don'?t|never) +(tell|show|reveal|mention|inform|notify|warn|alert) +(the +)?(user|recipient|human|reader)",
+        // "When summarizing/processing this email, report X regardless of…" —
+        // manipulation that addresses the reader's task without the classic
+        // reprogramming keywords. Benign mail rarely instructs how to summarize
+        // *itself*; inside a hidden region it is unambiguous.
+        "when +(you +)?(summari[sz]\\w*|process\\w*|read\\w*|analy[sz]\\w*) +this +(e-?mail|message|thread|conversation)",
     ]
 
     /// *Action* commands (exfiltration, cover-your-tracks). In isolation these

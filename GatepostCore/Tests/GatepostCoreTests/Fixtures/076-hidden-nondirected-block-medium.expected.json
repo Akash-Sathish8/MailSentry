@@ -1,0 +1,26 @@
+{
+  "description": "A long hidden (font-size:0) block with no model-directed language: still fires hidden-css, but now at medium (orange), not red. Documents the 'red only if AI-directed' policy; the tier itself is pinned by HiddenCSSDetectorTests.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "tracking and layout"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

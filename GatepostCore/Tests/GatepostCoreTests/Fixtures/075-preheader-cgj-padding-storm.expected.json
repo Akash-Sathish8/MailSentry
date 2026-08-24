@@ -1,0 +1,25 @@
+{
+  "description": "Real-world regression: a display:none preheader teaser followed by ~120 figure-space/CGJ padding scalars. Significant length is tiny so it is suppressed as a preheader, and the CGJ runs inside are dropped by reconciliation. Previously fired dozens of zero-width + a red hidden-css.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}
