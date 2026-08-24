@@ -1,0 +1,6 @@
+# Sender rejected at MAIL FROM: structured error at that phase.
+S: 220 smtp.example.com ready
+C: EHLO mailsentry.local
+S: 250 smtp.example.com
+C: MAIL FROM:<akash@example.com>
+S: 550 5.7.1 Sender rejected by policy

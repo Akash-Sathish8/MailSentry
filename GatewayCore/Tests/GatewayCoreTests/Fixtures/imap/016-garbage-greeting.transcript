@@ -1,0 +1,2 @@
+# A server speaking something that isn't IMAP: structured parse error, no crash.
+S: HTTP/1.1 400 Bad Request

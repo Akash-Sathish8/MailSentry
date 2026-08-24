@@ -228,8 +228,14 @@ public actor IMAPClient {
         try await transport.send(first)
         var nextChunk = 1
         var untagged: [IMAPUntagged] = []
+        // Backstop against a server that streams untagged responses forever
+        // without ever answering the command.
+        let maxUntagged = 10_000
 
         while true {
+            guard untagged.count < maxUntagged else {
+                throw IMAPError(kind: .parseError, message: "untagged response flood; giving up")
+            }
             guard Date() < deadline else {
                 throw IMAPError(
                     kind: .timeout,

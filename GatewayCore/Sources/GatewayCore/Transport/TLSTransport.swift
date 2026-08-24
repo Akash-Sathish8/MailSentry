@@ -7,12 +7,17 @@ import Network
 /// in the spec — the transport owns TLS from byte zero here.
 public final class TLSTransport: StreamTransport, @unchecked Sendable {
     private let connection: NWConnection
+    /// A server that accepts the connection and then goes silent would
+    /// otherwise hang a read forever — NWConnection has no receive timeout of
+    /// its own, so one is raced in here for every read.
+    private let idleTimeoutSeconds: Double
 
-    public init(host: String, port: UInt16) {
+    public init(host: String, port: UInt16, idleTimeoutSeconds: Double = 60) {
         self.connection = NWConnection(
             host: NWEndpoint.Host(host),
             port: NWEndpoint.Port(rawValue: port) ?? .init(integerLiteral: 993),
             using: .tls)
+        self.idleTimeoutSeconds = idleTimeoutSeconds
     }
 
     /// Waits for the TLS handshake. `.waiting` (e.g. sandbox denial, no
@@ -44,9 +49,11 @@ public final class TLSTransport: StreamTransport, @unchecked Sendable {
     }
 
     public func receive() async throws -> Data? {
-        try await withCheckedThrowingContinuation { continuation in
+        let once = OnceFlag()
+        return try await withCheckedThrowingContinuation { continuation in
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) {
                 data, _, isComplete, error in
+                guard once.tryClaim() else { return }
                 if let error {
                     continuation.resume(throwing: TransportError("receive failed: \(error)"))
                 } else if let data, !data.isEmpty {
@@ -55,6 +62,13 @@ public final class TLSTransport: StreamTransport, @unchecked Sendable {
                     continuation.resume(returning: nil)
                 } else {
                     continuation.resume(returning: Data())
+                }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + idleTimeoutSeconds) { [connection] in
+                if once.tryClaim() {
+                    connection.cancel()
+                    continuation.resume(
+                        throwing: TransportError("read idle for \(Int(self.idleTimeoutSeconds))s; closing"))
                 }
             }
         }

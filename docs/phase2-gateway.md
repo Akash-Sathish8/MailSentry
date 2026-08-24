@@ -1,6 +1,18 @@
 # Phase 2 — MailSentry Gateway (v2 spec)
 
-Status: **draft for owner review**, 2026-08-24. Lives on the `gateway` branch until the v1 submission is in; merges to main after.
+Status: **built through G8's code scope**, 2026-08-24. Lives on the `gateway` branch until the v1 submission is in; merges to main after.
+
+## Build status (2026-08-24)
+
+- **G2–G7 complete, G8 code complete.** MCP layer, IMAP/SMTP clients, sanitized read tools, approval queue + executor, setup UX, hardening (idle timeouts, flood caps, oversized-literal discard, fuzz harness). 62 GatewayCore tests + 130 GatepostCore tests green; full project compiles.
+- **G1 pending user steps:** signed build needs an Apple ID session in Xcode to register the new helper App ID; then the Claude Desktop probe run (`--probe` mode of the gateway binary; deleted after the verdict). Everything since G2 is transport-agnostic, so a G1 failure still only swaps Option A→B.
+- **G8 remaining (user-present):** live soak with a real account + agent, VoiceOver/keyboard pass on the new views.
+
+**Deviations from this spec, recorded:**
+- GatewayCore links **Security** (keychain) alongside Foundation + Network — the "pure Foundation" rule extended one framework, as anticipated in the G1 notes.
+- **iCloud and Outlook submit only via 587 STARTTLS**, which v2.0 does not speak — the spec's flagged risk is real. Setup is honest about it: those providers are read-only for now (`sendSupported: false`), send lands with STARTTLS later. Gmail/Yahoo/Fastmail send on 465.
+- The **G4 review gate ran as a checkpoint**, not a stop — owner instructed executing G1–G8 straight through (2026-08-24).
+- Gateway sanitization always runs **all detectors**, ignoring per-detector settings toggles (those govern only the Mail extension's flagging).
 
 Decisions already made (owner, 2026-08-24):
 - The gateway is **v2 of this app** — same repo, same App Store listing. v1 submits (~Sep 20) unaffected.
