@@ -228,6 +228,69 @@ private func makeSMTP(_ transcript: String) throws -> (SMTPClient, ScriptedTrans
     }
 }
 
+@Suite struct SendApprovalFlowTests {
+    /// The whole v2 write-path story in one test: agent asks → queued →
+    /// user approves → executor sends → agent sees "executed".
+    @Test func agentRequestThroughApprovalToExecution() async throws {
+        let queue = ApprovalQueue(
+            directory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("flow-\(UUID().uuidString)", isDirectory: true))
+        let identity = SendIdentity(address: "akash@example.com", displayName: "Akash")
+        let context = GatewayToolContext(
+            client: IMAPClient(transport: ScriptedTransport(entries: [])),
+            queue: queue, identity: identity)
+
+        // 1. Agent requests the send; nothing executes.
+        let request = await SendMessageTool(context: context).call(arguments: [
+            "to": ["bob@example.com"], "subject": "Quarterly notes",
+            "body_text": "Totally benign body.",
+        ])
+        guard case .text(let text)? = request.content.first,
+              let json = JSONValue.parse(Data(text.utf8)),
+              json["status"]?.stringValue == "pending_approval",
+              let actionID = json["action_id"]?.stringValue.flatMap(UUID.init(uuidString:))
+        else {
+            Issue.record("expected pending_approval")
+            return
+        }
+
+        // 2. User approves in the app.
+        try queue.approve(id: actionID)
+
+        // 3. Executor pass delivers via the SMTP seam.
+        actor Captured { var bytes: Data?; func set(_ d: Data) { bytes = d } }
+        let captured = Captured()
+        let executor = ActionExecutor(dependencies: .init(
+            queue: queue, identity: identity,
+            smtpSend: { bytes, _, to in
+                #expect(to == ["bob@example.com"])
+                await captured.set(bytes)
+            }))
+        await executor.processApprovedOnce()
+
+        // 4. Agent polls the outcome.
+        let status = await GetActionStatusTool(context: context)
+            .call(arguments: ["action_id": .string(actionID.uuidString)])
+        guard case .text(let statusText)? = status.content.first else {
+            Issue.record("no status")
+            return
+        }
+        #expect(JSONValue.parse(Data(statusText.utf8))?["status"]?.stringValue == "executed")
+
+        // The delivered bytes are a well-formed message with the right subject.
+        let delivered = await captured.bytes
+        let parsed = MIMEParser().parse(delivered ?? Data())
+        #expect(parsed.root.decodedHeaderValue(named: "Subject") == "Quarterly notes")
+        #expect(parsed.root.decodedHeaderValue(named: "From")?.contains("akash@example.com") == true)
+        // And the record on disk no longer carries the body (privacy rule).
+        guard case .send(let stored)? = queue.load(id: actionID)?.kind else {
+            Issue.record("missing record")
+            return
+        }
+        #expect(stored.bodyText == nil)
+    }
+}
+
 @Suite struct SendMessageToolPolicyTests {
     @Test func hiddenContentInOutboundBodyIsAutoDenied() async throws {
         let queue = ApprovalQueue(
