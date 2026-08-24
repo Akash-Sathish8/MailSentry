@@ -1,0 +1,5 @@
+# UIDVALIDITY changed since the id was issued: structured stale_id error.
+S: * OK test server ready
+C: a1 EXAMINE "INBOX"
+S: * OK [UIDVALIDITY 100] UIDs valid
+S: a1 OK EXAMINE completed

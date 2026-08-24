@@ -1,0 +1,14 @@
+# Full get_message flow: examine, size gate, body fetch of the corpus eml.
+S: * OK test server ready
+C: a1 EXAMINE "INBOX"
+S: * 3 EXISTS
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a1 OK [READ-ONLY] EXAMINE completed
+C: a2 UID FETCH 5 (UID RFC822.SIZE)
+S: * 1 FETCH (UID 5 RFC822.SIZE 512)
+S: a2 OK FETCH completed
+C: a3 UID FETCH 5 (BODY.PEEK[])
+S: * 1 FETCH (UID 5 BODY[] {SIZE}
+S<eml 001-zero-width-basic.eml
+S: )
+S: a3 OK FETCH completed

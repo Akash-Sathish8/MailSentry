@@ -29,6 +29,12 @@ struct EvidenceView: View {
                 }
                 .accessibilityLabel("Message fingerprint \(record.messageFingerprint.prefix(16))")
 
+                LabeledContent("Detected by") {
+                    Text(record.source == .gateway ? "Agent gateway" : "Mail extension")
+                }
+                .accessibilityLabel(
+                    "Detected by \(record.source == .gateway ? "the agent gateway" : "the Mail extension")")
+
                 LabeledContent("Scanned") {
                     Text(record.scannedAt, format: .dateTime)
                 }

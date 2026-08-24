@@ -16,4 +16,14 @@ public enum AppGroup {
     public static var logsDirectory: URL? {
         containerURL?.appendingPathComponent("Logs", isDirectory: true)
     }
+
+    /// Gateway activity log and related state (v2).
+    public static var gatewayDirectory: URL? {
+        containerURL?.appendingPathComponent("Gateway", isDirectory: true)
+    }
+
+    /// Pending agent actions awaiting user approval (v2).
+    public static var actionsDirectory: URL? {
+        containerURL?.appendingPathComponent("Actions", isDirectory: true)
+    }
 }

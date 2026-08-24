@@ -129,6 +129,14 @@ struct FindingRow: View {
                     Text(detectorNames)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if record.source == .gateway {
+                        Text("Gateway")
+                            .font(.caption2.weight(.medium))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.quaternary, in: Capsule())
+                            .accessibilityLabel("Found by the agent gateway")
+                    }
                     Spacer()
                     Text(
                         (record.receivedAt ?? record.scannedAt),

@@ -4,6 +4,13 @@ import Foundation
 /// persists. Never a full message body: excerpts are capped and sanitized, and
 /// the fingerprint identifies the message without storing it.
 public struct FindingRecord: Codable, Equatable, Sendable {
+    /// Which enforcement point produced the record. v1 records predate the
+    /// field and decode as `.mailExtension`.
+    public enum Source: String, Codable, Sendable {
+        case mailExtension = "mail-extension"
+        case gateway
+    }
+
     /// Bump when the on-disk shape changes; the app and extension are updated
     /// together but records outlive both.
     public var schemaVersion: Int
@@ -22,9 +29,10 @@ public struct FindingRecord: Codable, Equatable, Sendable {
     /// Sanitized window of the finding part's *pre-decode* bytes — the "raw
     /// MIME excerpt" the evidence view shows. Capped like every excerpt.
     public var rawExcerpt: String?
+    public var source: Source
 
     public init(
-        schemaVersion: Int = 1,
+        schemaVersion: Int = 2,
         id: UUID = UUID(),
         messageIDHeader: String?,
         subject: String?,
@@ -35,7 +43,8 @@ public struct FindingRecord: Codable, Equatable, Sendable {
         recommendedAction: RecommendedAction,
         findings: [Finding],
         sanitizedEvidenceExcerpt: String?,
-        rawExcerpt: String?
+        rawExcerpt: String?,
+        source: Source = .mailExtension
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -49,6 +58,35 @@ public struct FindingRecord: Codable, Equatable, Sendable {
         self.findings = findings
         self.sanitizedEvidenceExcerpt = sanitizedEvidenceExcerpt
         self.rawExcerpt = rawExcerpt
+        self.source = source
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, messageIDHeader, subject, sender, receivedAt, scannedAt
+        case messageFingerprint, recommendedAction, findings
+        case sanitizedEvidenceExcerpt, rawExcerpt, source
+    }
+
+    /// Custom decode so every record written before `source` existed (schema
+    /// v1) still loads; an unrecognized future source value also degrades to
+    /// `.mailExtension` rather than sinking the whole record.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        id = try container.decode(UUID.self, forKey: .id)
+        messageIDHeader = try container.decodeIfPresent(String.self, forKey: .messageIDHeader)
+        subject = try container.decodeIfPresent(String.self, forKey: .subject)
+        sender = try container.decodeIfPresent(String.self, forKey: .sender)
+        receivedAt = try container.decodeIfPresent(Date.self, forKey: .receivedAt)
+        scannedAt = try container.decode(Date.self, forKey: .scannedAt)
+        messageFingerprint = try container.decode(String.self, forKey: .messageFingerprint)
+        recommendedAction = try container.decode(RecommendedAction.self, forKey: .recommendedAction)
+        findings = try container.decode([Finding].self, forKey: .findings)
+        sanitizedEvidenceExcerpt = try container.decodeIfPresent(
+            String.self, forKey: .sanitizedEvidenceExcerpt)
+        rawExcerpt = try container.decodeIfPresent(String.self, forKey: .rawExcerpt)
+        source = ((try? container.decodeIfPresent(Source.self, forKey: .source)) ?? nil)
+            ?? .mailExtension
     }
 
     /// Builds the record for a scan that produced findings. Metadata arguments
@@ -61,7 +99,8 @@ public struct FindingRecord: Codable, Equatable, Sendable {
         subject: String? = nil,
         sender: String? = nil,
         receivedAt: Date? = nil,
-        scannedAt: Date = Date()
+        scannedAt: Date = Date(),
+        source: Source = .mailExtension
     ) -> FindingRecord {
         let digest = SHA256.digest(of: raw)
         let fingerprint = digest.map { String(format: "%02x", $0) }.joined()
@@ -97,7 +136,8 @@ public struct FindingRecord: Codable, Equatable, Sendable {
             recommendedAction: verdict.recommendedAction,
             findings: cappedFindings,
             sanitizedEvidenceExcerpt: topFinding?.evidenceExcerpt,
-            rawExcerpt: rawExcerpt
+            rawExcerpt: rawExcerpt,
+            source: source
         )
     }
 
