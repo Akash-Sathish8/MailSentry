@@ -1,0 +1,5 @@
+# Tool traffic before the handshake is refused with the MCP not-initialized code.
+> {"jsonrpc":"2.0","id":0,"method":"tools/list"}
+< {"jsonrpc":"2.0","id":0,"error":{"code":-32002,"message":"server not initialized"}}
+> {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"text":"hi"}}}
+< {"jsonrpc":"2.0","id":1,"error":{"code":-32002,"message":"server not initialized"}}

@@ -1,0 +1,3 @@
+# Unparseable input gets a -32700 with a null id, never a crash or silence.
+> this is not json
+< {"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"parse error"}}

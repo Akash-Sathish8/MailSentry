@@ -191,6 +191,9 @@
 			dependencies = (
 			);
 			name = MailSentryGateway;
+			packageProductDependencies = (
+				F15C6FEA76C4D874ED2A7F50 /* GatewayCore */,
+			);
 			productName = MailSentryGateway;
 			productReference = C142CA9640A121C1728D855F /* MailSentryGateway.app */;
 			productType = "com.apple.product-type.application";
@@ -237,6 +240,7 @@
 			name = MailSentry;
 			packageProductDependencies = (
 				3B4E1CA143B20D40C09AA5C5 /* GatepostCore */,
+				263B4A06FA381DDB618C02A4 /* GatewayCore */,
 			);
 			productName = MailSentry;
 			productReference = 498F6B51303A4D630051C863 /* MailSentry.app */;
@@ -268,6 +272,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				147DE12E9154CED76238E77A /* XCLocalSwiftPackageReference "GatepostCore" */,
+				4D81D019695BF61F8250BA7A /* XCLocalSwiftPackageReference "GatewayCore" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 498F6B52303A4D630051C863 /* Products */;
@@ -696,9 +701,17 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = GatepostCore;
 		};
+		4D81D019695BF61F8250BA7A /* XCLocalSwiftPackageReference "GatewayCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = GatewayCore;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		263B4A06FA381DDB618C02A4 /* GatewayCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GatewayCore;
+		};
 		3B4E1CA143B20D40C09AA5C5 /* GatepostCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GatepostCore;
@@ -706,6 +719,10 @@
 		593517D5A80D8FFC22F3D687 /* GatepostCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GatepostCore;
+		};
+		F15C6FEA76C4D874ED2A7F50 /* GatewayCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GatewayCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

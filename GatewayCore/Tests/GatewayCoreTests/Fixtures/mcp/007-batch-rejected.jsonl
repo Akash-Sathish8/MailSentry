@@ -1,0 +1,5 @@
+# Batches and non-object payloads are structured errors, not crashes.
+> [{"jsonrpc":"2.0","id":0,"method":"ping"}]
+< {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"batch requests are not supported"}}
+> "just a string"
+< {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"request must be an object"}}
