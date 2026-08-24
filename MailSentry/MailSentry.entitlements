@@ -10,5 +10,9 @@
 	<array>
 		<string>group.com.akashsathish.mailsentry</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.akashsathish.mailsentry.shared</string>
+	</array>
 </dict>
 </plist>

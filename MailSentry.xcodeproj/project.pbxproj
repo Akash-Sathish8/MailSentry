@@ -9,13 +9,23 @@
 /* Begin PBXBuildFile section */
 		22CE8608CB34076FB2C35542 /* MailKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 44CB5B2484E0AA3A4154929F /* MailKit.framework */; };
 		2B4D01F5E9B11327CF92910C /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3B4E1CA143B20D40C09AA5C5 /* GatepostCore */; };
+		3D3A8CEB9B7263E82FDD1EC7 /* MailSentryGateway.app in Embed Helpers */ = {isa = PBXBuildFile; fileRef = C142CA9640A121C1728D855F /* MailSentryGateway.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		7E4F9C873F1AA20A611F8DA9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F52ABC2924323FDB9E026235 /* PrivacyInfo.xcprivacy */; };
 		9E4774CC70834292904ADBA2 /* MailSentryExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D1C32A1E6AC5CDAEF70CE1AC /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 593517D5A80D8FFC22F3D687 /* GatepostCore */; };
+		E985C6DEFA4FDFE6DA9D90BA /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 819EF94CD640519B67A0D8BC /* main.swift */; };
 		F1E9DA247DA811E3978DC50F /* MailExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA12F18809FEB10D1E8E8D6 /* MailExtension.swift */; };
+		F92E7962F8D833961FDD4115 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0441121A73F52DB0D67B3EB9 /* Cocoa.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		6AC0F0E3E6545D18F462C994 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 498F6B49303A4D630051C863 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 29CBA818074B34CF8D533AE2;
+			remoteInfo = MailSentryGateway;
+		};
 		7D74D3BE38098F86B597AA26 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 498F6B49303A4D630051C863 /* Project object */;
@@ -37,15 +47,31 @@
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BA229103A2032AB02AA9CDDA /* Embed Helpers */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				3D3A8CEB9B7263E82FDD1EC7 /* MailSentryGateway.app in Embed Helpers */,
+			);
+			name = "Embed Helpers";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0441121A73F52DB0D67B3EB9 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
+		2D0FDFCA6011E19515ECF41F /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		3FE057F80F74A5FA7C25F3FF /* MailSentryExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = MailSentryExtension.entitlements; sourceTree = "<group>"; };
 		44CB5B2484E0AA3A4154929F /* MailKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MailKit.framework; path = System/Library/Frameworks/MailKit.framework; sourceTree = SDKROOT; };
 		498F6B51303A4D630051C863 /* MailSentry.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MailSentry.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AA12F18809FEB10D1E8E8D6 /* MailExtension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MailExtension.swift; sourceTree = "<group>"; };
 		5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MailSentryExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		819EF94CD640519B67A0D8BC /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		8A453B9108EBB721E4268145 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C142CA9640A121C1728D855F /* MailSentryGateway.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MailSentryGateway.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C36326C7D5A472B250CE8D97 /* MailSentryGateway.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = MailSentryGateway.entitlements; sourceTree = "<group>"; };
 		F52ABC2924323FDB9E026235 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -60,6 +86,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		38D644EE2D3CCDCDFC22028D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F92E7962F8D833961FDD4115 /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		498F6B4E303A4D630051C863 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -80,6 +114,17 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		1EAA6C63D187F089638F999F /* MailSentryGateway */ = {
+			isa = PBXGroup;
+			children = (
+				819EF94CD640519B67A0D8BC /* main.swift */,
+				2D0FDFCA6011E19515ECF41F /* Info.plist */,
+				C36326C7D5A472B250CE8D97 /* MailSentryGateway.entitlements */,
+			);
+			name = MailSentryGateway;
+			path = MailSentryGateway;
+			sourceTree = "<group>";
+		};
 		42FC5B13BCD70EE3CBCCC197 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -95,6 +140,7 @@
 				498F6B52303A4D630051C863 /* Products */,
 				42FC5B13BCD70EE3CBCCC197 /* Frameworks */,
 				4A0F3096F556C5471776AF0A /* MailSentryExtension */,
+				1EAA6C63D187F089638F999F /* MailSentryGateway */,
 			);
 			sourceTree = "<group>";
 		};
@@ -103,6 +149,7 @@
 			children = (
 				498F6B51303A4D630051C863 /* MailSentry.app */,
 				5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */,
+				C142CA9640A121C1728D855F /* MailSentryGateway.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -123,6 +170,7 @@
 			isa = PBXGroup;
 			children = (
 				44CB5B2484E0AA3A4154929F /* MailKit.framework */,
+				0441121A73F52DB0D67B3EB9 /* Cocoa.framework */,
 			);
 			name = "OS X";
 			sourceTree = "<group>";
@@ -130,6 +178,23 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		29CBA818074B34CF8D533AE2 /* MailSentryGateway */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7B2FEA840E18404AAE70E64A /* Build configuration list for PBXNativeTarget "MailSentryGateway" */;
+			buildPhases = (
+				FAA411466F2A450EC06640AF /* Sources */,
+				38D644EE2D3CCDCDFC22028D /* Frameworks */,
+				6C92FCC9889B314E30BCA827 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MailSentryGateway;
+			productName = MailSentryGateway;
+			productReference = C142CA9640A121C1728D855F /* MailSentryGateway.app */;
+			productType = "com.apple.product-type.application";
+		};
 		3D7CEAC10872C451D31F9C5D /* MailSentryExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 578DA4E4C140B9CACF6FE62F /* Build configuration list for PBXNativeTarget "MailSentryExtension" */;
@@ -158,11 +223,13 @@
 				498F6B4E303A4D630051C863 /* Frameworks */,
 				498F6B4F303A4D630051C863 /* Resources */,
 				661E7304A8276C37B5CEF650 /* Embed App Extensions */,
+				BA229103A2032AB02AA9CDDA /* Embed Helpers */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				19CFDC193BA75C83379A3EDA /* PBXTargetDependency */,
+				E154614A64399E9F132BEBA6 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				498F6B53303A4D630051C863 /* MailSentry */,
@@ -209,12 +276,20 @@
 			targets = (
 				498F6B50303A4D630051C863 /* MailSentry */,
 				3D7CEAC10872C451D31F9C5D /* MailSentryExtension */,
+				29CBA818074B34CF8D533AE2 /* MailSentryGateway */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		498F6B4F303A4D630051C863 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6C92FCC9889B314E30BCA827 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -247,6 +322,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FAA411466F2A450EC06640AF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E985C6DEFA4FDFE6DA9D90BA /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -256,9 +339,40 @@
 			target = 3D7CEAC10872C451D31F9C5D /* MailSentryExtension */;
 			targetProxy = 7D74D3BE38098F86B597AA26 /* PBXContainerItemProxy */;
 		};
+		E154614A64399E9F132BEBA6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MailSentryGateway;
+			target = 29CBA818074B34CF8D533AE2 /* MailSentryGateway */;
+			targetProxy = 6AC0F0E3E6545D18F462C994 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		2F6C3A13EB4ECC8966090BB7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MailSentryGateway/MailSentryGateway.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 6LUH3937N2;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MailSentryGateway/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.akashsathish.mailsentry.gateway;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 		498F6B5C303A4D640051C863 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -511,6 +625,31 @@
 			};
 			name = Debug;
 		};
+		A42DBA8D2CE6CCF2B216EB19 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MailSentryGateway/MailSentryGateway.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 6LUH3937N2;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MailSentryGateway/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.akashsathish.mailsentry.gateway;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -537,6 +676,15 @@
 			buildConfigurations = (
 				6B19F7C36313C6F8AD7A3C4F /* Release */,
 				92089A5786FCF90CEEC7353B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7B2FEA840E18404AAE70E64A /* Build configuration list for PBXNativeTarget "MailSentryGateway" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2F6C3A13EB4ECC8966090BB7 /* Release */,
+				A42DBA8D2CE6CCF2B216EB19 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
