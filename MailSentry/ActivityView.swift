@@ -47,7 +47,7 @@ struct ActivityView: View {
                         Text(entry.argsSummary).lineLimit(1)
                     }
                     TableColumn("Verdict") { entry in
-                        Text(entry.verdictTier ?? "—")
+                        Text(entry.verdictTier ?? "-")
                     }
                     .width(70)
                     TableColumn("Outcome") { entry in

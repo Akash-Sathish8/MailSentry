@@ -34,7 +34,7 @@ private struct GeneralSettingsTab: View {
         Form {
             Section {
                 Toggle("Automatic quarantine", isOn: $model.junkMoveEnabled)
-                Text("Move messages with a high-confidence finding to Junk. Best-effort — this does not block other apps from reading your mail.")
+                Text("Move messages with a high-confidence finding to Junk. Best-effort: this does not block other apps from reading your mail.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("History") {
@@ -100,7 +100,7 @@ private struct DetectorSettingsTab: View {
                                 }
                             }
                             Text(detector.experimental
-                                 ? "\(detector.description) Known to be unreliable — a low-confidence hint only."
+                                 ? "\(detector.description) Known to be unreliable; a low-confidence hint only."
                                  : detector.description)
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -126,18 +126,18 @@ private struct ThreatModelTab: View {
                 ])
                 group("The agent gateway", [
                     "AI agents you connect through the MailSentry gateway read mail with hidden content already removed, and every mailbox action they request waits for your explicit approval.",
-                    "Outgoing mail an agent asks to send is scanned too — hidden payloads are denied automatically, and sends are rate-limited even with approval.",
+                    "Outgoing mail an agent asks to send is scanned too: hidden payloads are denied automatically, and sends are rate-limited even with approval.",
                     "This protection covers only agents configured to use the gateway. An agent holding its own mail credentials reads your mail directly, outside MailSentry's control.",
                 ])
                 group("What it does not do", [
-                    "The Mail extension is not a firewall. Assistants that sync mail over IMAP or an API with their own credentials are not intercepted — only agents routed through the gateway are.",
-                    "It does not scan your existing inbox — Mail exposes no way to enumerate old messages.",
+                    "The Mail extension is not a firewall. Assistants that sync mail over IMAP or an API with their own credentials are not intercepted; only agents routed through the gateway are.",
+                    "It does not scan your existing inbox; Mail exposes no way to enumerate old messages.",
                     "It does not open attachments, and it records encrypted messages as not analyzable.",
                     "Quarantine is best-effort: moving a message to Junk does not block anything from reading it.",
                 ])
                 group("Your data", [
                     "Nothing leaves your device. There is no analytics and the extension has no network access.",
-                    "Only short, sanitized evidence excerpts are stored — never full message bodies — and you control how long they are kept.",
+                    "Only short, sanitized evidence excerpts are stored, never full message bodies, and you control how long they are kept.",
                 ])
             }
             .padding(24)

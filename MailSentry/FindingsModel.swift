@@ -78,11 +78,11 @@ enum DetectorDisplay {
     static func explanation(for confidence: Confidence) -> String {
         switch confidence {
         case .high:
-            return "Strong indicator — this pattern has no ordinary use in email."
+            return "Strong indicator: this pattern has no ordinary use in email."
         case .medium:
-            return "Possible indicator — this pattern has some legitimate uses."
+            return "Possible indicator: this pattern has some legitimate uses."
         case .experimental:
-            return "Experimental hint — this check is known to be unreliable."
+            return "Experimental hint: this check is known to be unreliable."
         }
     }
 }

@@ -60,8 +60,8 @@ struct OnboardingView: View {
             systemImage: "eye.trianglebadge.exclamationmark",
             title: "Email is untrusted input to AI systems"
         ) {
-            Text("MailSentry detects hidden AI-directed instructions in newly downloaded Apple Mail messages, explains the evidence, and can quarantine them — entirely on-device.")
-            Text("Attackers hide text a person never sees — using invisible characters, CSS, HTML comments, or oversized attributes — so an AI assistant reading the message follows instructions the sender never showed you.")
+            Text("MailSentry detects hidden AI-directed instructions in newly downloaded Apple Mail messages, explains the evidence, and can quarantine them, entirely on-device.")
+            Text("Attackers hide text a person never sees, using invisible characters, CSS, HTML comments, or oversized attributes, so an AI assistant reading the message follows instructions the sender never showed you.")
                 .foregroundStyle(.secondary)
             Text("MailSentry scans new messages Apple Mail processes after you enable the extension. It is a detector and quarantine tool, not a firewall: assistants syncing mail through IMAP or an API are not intercepted.")
                 .font(.callout)
@@ -84,7 +84,7 @@ struct OnboardingView: View {
             title: "Send yourself a test message"
         ) {
             Text("This opens a pre-filled message addressed to you. It contains an invisible zero-width run in the body. Send it, and once Mail downloads it MailSentry should flag it red and add a finding here.")
-            Text("If the flag doesn’t appear, the payload may have been stripped in transit — the message body explains what to expect either way.")
+            Text("If the flag doesn’t appear, the payload may have been stripped in transit. The message body explains what to expect either way.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Button {

@@ -28,7 +28,7 @@ struct GatewaySetupView: View {
     var body: some View {
         Form {
             Section("Mail account") {
-                Text("Enter the account AI agents will reach through the gateway. Use an app-specific password from your provider — never your main password.")
+                Text("Enter the account AI agents will reach through the gateway. Use an app-specific password from your provider, never your main password.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 field("Email address", placeholder: "you@example.com", text: $email)
@@ -53,7 +53,7 @@ struct GatewaySetupView: View {
                     }
                 }
                 if !sendSupported {
-                    Text("Sending is not available for this provider yet — its mail server needs a connection type MailSentry adds in a later update. Reading, scanning, and approvals still work.")
+                    Text("Sending is not available for this provider yet. Its mail server needs a connection type MailSentry adds in a later update. Reading, scanning, and approvals still work.")
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
@@ -66,7 +66,7 @@ struct GatewaySetupView: View {
                         .disabled(!configured || checking)
                 }
                 if !configured {
-                    Text("Save the account first — Test Connection lights up once it's in your keychain.")
+                    Text("Save the account first. Test Connection lights up once it's in your keychain.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let statusMessage {
@@ -97,7 +97,7 @@ struct GatewaySetupView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Agent action policy") {
-                Text("Every action an agent requests — sending, moving, marking, flagging — requires your approval in the Approvals tab. Sending always requires approval; that is not configurable.")
+                Text("Every action an agent requests (sending, moving, marking, flagging) requires your approval in the Approvals tab. Sending always requires approval; that is not configurable.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Unapproved actions expire after", selection: $model.gatewayActionExpiryMinutes) {
                     Text("5 minutes").tag(5)
@@ -234,7 +234,7 @@ struct GatewaySetupView: View {
                     let data = stdout.fileHandleForReading.readDataToEndOfFile()
                     guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: String]
                     else {
-                        continuation.resume(returning: "Check produced no result — see Console for helper logs.")
+                        continuation.resume(returning: "Check produced no result. See Console for helper logs.")
                         return
                     }
                     if json["configured"] == "false" {
