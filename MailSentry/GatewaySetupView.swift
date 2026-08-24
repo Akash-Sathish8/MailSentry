@@ -122,17 +122,24 @@ struct GatewaySetupView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Group {
-                if secure {
-                    SecureField(placeholder, text: text)
-                } else {
-                    TextField(placeholder, text: text)
-                }
+            // Alignment applied directly to each field: the grouped form
+            // style pushes text-field content trailing via the environment,
+            // and typing must start at the left edge like any normal field.
+            if secure {
+                SecureField(placeholder, text: text)
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel(label)
+            } else {
+                TextField(placeholder, text: text)
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel(label)
             }
-            .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.leading)
-            .autocorrectionDisabled()
-            .accessibilityLabel(label)
         }
         .padding(.vertical, 2)
     }
