@@ -1,16 +1,22 @@
-// G1 feasibility probe. Disposable by design: this file implements just enough
-// of the MCP stdio protocol to prove four things from a process launched by
-// Claude Desktop — the handshake itself, keychain-access-group reads, outbound
-// TLS, and app-group writes. GatewayCore replaces this wholesale in G2.
+// MailSentryGateway — thin adapter over GatewayCore (no logic lives here).
 //
-// Discipline: stdout carries ONLY newline-delimited JSON-RPC. One stray print
-// corrupts the stream and Claude Desktop drops the server. All diagnostics go
-// to stderr (captured in ~/Library/Logs/Claude/mcp-server-*.log) and to
-// <app-group>/Logs/gateway-probe.log.
+// Modes:
+//   (default)  serve the MCP gateway over stdio (launched by the MCP client)
+//   --check    one-shot connection check; JSON result on stdout (spawned by
+//              the companion app's setup screen so the app never needs a
+//              network entitlement)
+//   --probe    G1 feasibility probe; deleted once the Option A/B verdict is
+//              recorded in docs/phase2-gateway.md
+//
+// Discipline: stdout carries ONLY protocol output (JSON-RPC, or the --check
+// JSON). Diagnostics go to stderr, which Claude Desktop captures in
+// ~/Library/Logs/Claude/mcp-server-*.log.
 
 import Foundation
 import Network
 import Security
+import GatepostCore
+import GatewayCore
 
 let appGroupID = "group.com.akashsathish.mailsentry"
 let keychainAccessGroup = "6LUH3937N2.com.akashsathish.mailsentry.shared"
@@ -18,14 +24,11 @@ let probeKeychainService = "com.akashsathish.mailsentry.gateway-probe"
 let defaultIMAPHost = "imap.mail.me.com"
 let defaultIMAPPort: UInt16 = 993
 
-// MARK: - Diagnostics
-
 let appGroupContainer = FileManager.default.containerURL(
     forSecurityApplicationGroupIdentifier: appGroupID)
 
 func diag(_ message: String) {
-    let line = "[gateway-probe] \(message)\n"
-    FileHandle.standardError.write(Data(line.utf8))
+    FileHandle.standardError.write(Data("[mailsentry-gateway] \(message)\n".utf8))
     guard let container = appGroupContainer else { return }
     let logsDir = container.appendingPathComponent("Logs", isDirectory: true)
     let logURL = logsDir.appendingPathComponent("gateway-probe.log")
@@ -37,11 +40,109 @@ func diag(_ message: String) {
         defer { try? handle.close() }
         _ = try? handle.seekToEnd()
         let stamp = ISO8601DateFormatter().string(from: Date())
-        try? handle.write(contentsOf: Data("\(stamp) \(line)".utf8))
+        try? handle.write(contentsOf: Data("\(stamp) \(message)\n".utf8))
     }
 }
 
-// MARK: - Probe checks
+// MARK: - Gateway (default mode)
+
+func runGateway() async {
+    guard let credentials = CredentialStore.load() else {
+        diag("not configured — open MailSentry and set up the gateway account, then restart your MCP client")
+        exit(1)
+    }
+    let account = credentials.account
+    do {
+        let transport = TLSTransport(host: account.imapHost, port: account.imapPort)
+        try await transport.start()
+        let imap = IMAPClient(transport: transport)
+        try await imap.connect()
+        try await imap.login(username: account.emailAddress, password: credentials.password)
+        diag("IMAP session established for \(account.emailAddress) at \(account.imapHost)")
+
+        let policy = ActionPolicy.fromSettings()
+        let identity = SendIdentity(address: account.emailAddress, displayName: account.displayName)
+        let context = GatewayToolContext(
+            client: imap,
+            store: FindingStore.appGroup(),
+            activity: ActivityLog.appGroup(),
+            queue: ApprovalQueue.appGroup(),
+            policy: policy,
+            identity: identity,
+            rateLimiter: AppGroup.gatewayDirectory.map(RateLimiter.init(directory:)))
+
+        if let queue = context.queue {
+            let executor = ActionExecutor(dependencies: .init(
+                queue: queue, policy: policy, identity: identity, imap: imap,
+                rateLimiter: context.rateLimiter, activity: context.activity,
+                smtpSend: { bytes, from, to in
+                    let smtpTransport = TLSTransport(host: account.smtpHost, port: account.smtpPort)
+                    try await smtpTransport.start()
+                    let smtp = SMTPClient(transport: smtpTransport)
+                    try await smtp.connect()
+                    try await smtp.ehlo()
+                    try await smtp.authenticate(
+                        username: account.emailAddress, password: credentials.password)
+                    try await smtp.send(from: from, to: to, messageData: bytes)
+                    await smtp.quit()
+                }))
+            Task { await executor.run() }
+        }
+
+        await GatewayServer.run(transport: StdioTransport(), context: context)
+        await imap.logout()
+    } catch {
+        diag("gateway failed to start: \(error)")
+        exit(1)
+    }
+}
+
+// MARK: - Connection check (--check)
+
+func runCheck() async {
+    var result: [String: String] = [:]
+    guard let credentials = CredentialStore.load() else {
+        emitCheck(["configured": "false"])
+        return
+    }
+    let account = credentials.account
+    result["configured"] = "true"
+
+    do {
+        let transport = TLSTransport(host: account.imapHost, port: account.imapPort)
+        try await transport.start()
+        let imap = IMAPClient(transport: transport)
+        try await imap.connect()
+        try await imap.login(username: account.emailAddress, password: credentials.password)
+        await imap.logout()
+        result["imap"] = "ok"
+    } catch {
+        result["imap"] = "error: \(error)"
+    }
+
+    do {
+        let transport = TLSTransport(host: account.smtpHost, port: account.smtpPort)
+        try await transport.start()
+        let smtp = SMTPClient(transport: transport)
+        try await smtp.connect()
+        try await smtp.ehlo()
+        try await smtp.authenticate(username: account.emailAddress, password: credentials.password)
+        await smtp.quit()
+        result["smtp"] = "ok"
+    } catch {
+        result["smtp"] = "error: \(error)"
+    }
+    emitCheck(result)
+}
+
+func emitCheck(_ result: [String: String]) {
+    let data = (try? JSONSerialization.data(
+        withJSONObject: result, options: [.sortedKeys])) ?? Data("{}".utf8)
+    FileHandle.standardOutput.write(data)
+    FileHandle.standardOutput.write(Data("\n".utf8))
+}
+
+// MARK: - Probe (--probe, G1 only)
 
 func launchContextReport() -> String {
     let env = ProcessInfo.processInfo.environment
@@ -73,8 +174,6 @@ func keychainCheck() -> String {
         let count = (item as? Data)?.count ?? 0
         return "keychain: PASS — read \(count) bytes from access group \(keychainAccessGroup)"
     case errSecItemNotFound:
-        // The entitlement worked (we were allowed to search the group); only
-        // the seed item is missing. Distinct from a real entitlement failure.
         return "keychain: SEED MISSING — access group reachable but no item; launch MailSentry once to seed, then re-run"
     case errSecMissingEntitlement:
         return "keychain: FAIL — errSecMissingEntitlement (-34018): access group not in this process's entitlements/profile"
@@ -159,9 +258,7 @@ func runProbe(arguments: [String: Any]) -> String {
     return report
 }
 
-// MARK: - Minimal JSON-RPC over stdio
-
-func send(_ object: [String: Any]) {
+func sendJSON(_ object: [String: Any]) {
     guard var data = try? JSONSerialization.data(withJSONObject: object) else {
         diag("failed to serialize response \(object)")
         return
@@ -171,11 +268,11 @@ func send(_ object: [String: Any]) {
 }
 
 func sendResult(id: Any, _ result: [String: Any]) {
-    send(["jsonrpc": "2.0", "id": id, "result": result])
+    sendJSON(["jsonrpc": "2.0", "id": id, "result": result])
 }
 
 func sendError(id: Any, code: Int, message: String) {
-    send(["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]])
+    sendJSON(["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]])
 }
 
 let probeToolDescriptor: [String: Any] = [
@@ -190,53 +287,60 @@ let probeToolDescriptor: [String: Any] = [
     ],
 ]
 
-diag("probe started\n\(launchContextReport())")
-
-while let line = readLine(strippingNewline: true) {
-    guard !line.isEmpty else { continue }
-    guard let data = line.data(using: .utf8),
-          let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-        diag("unparseable line (\(line.count) chars)")
-        continue
-    }
-    let method = message["method"] as? String
-    let id = message["id"]
-
-    switch method {
-    case "initialize":
-        let params = message["params"] as? [String: Any]
-        let requestedVersion = params?["protocolVersion"] as? String ?? "2025-06-18"
-        diag("initialize from client: \(params?["clientInfo"] ?? "<none>")")
-        sendResult(id: id ?? NSNull(), [
-            "protocolVersion": requestedVersion,
-            "capabilities": ["tools": [String: Any]()],
-            "serverInfo": ["name": "mailsentry-gateway-probe", "version": "0.1.0"],
-        ])
-    case "notifications/initialized", "notifications/cancelled":
-        break
-    case "ping":
-        sendResult(id: id ?? NSNull(), [:])
-    case "tools/list":
-        sendResult(id: id ?? NSNull(), ["tools": [probeToolDescriptor]])
-    case "tools/call":
-        let params = message["params"] as? [String: Any]
-        let toolName = params?["name"] as? String
-        guard toolName == "mailsentry_probe" else {
-            sendError(id: id ?? NSNull(), code: -32602, message: "unknown tool \(toolName ?? "<nil>")")
+func runProbeLoop() {
+    diag("probe started\n\(launchContextReport())")
+    while let line = readLine(strippingNewline: true) {
+        guard !line.isEmpty else { continue }
+        guard let data = line.data(using: .utf8),
+              let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            diag("unparseable line (\(line.count) chars)")
             continue
         }
-        let report = runProbe(arguments: params?["arguments"] as? [String: Any] ?? [:])
-        sendResult(id: id ?? NSNull(), [
-            "content": [["type": "text", "text": report]],
-            "isError": false,
-        ])
-    default:
-        if let id {
-            sendError(id: id, code: -32601, message: "method not found: \(method ?? "<nil>")")
-        } else {
-            diag("ignoring notification \(method ?? "<nil>")")
+        let method = message["method"] as? String
+        let id = message["id"]
+
+        switch method {
+        case "initialize":
+            let params = message["params"] as? [String: Any]
+            let requestedVersion = params?["protocolVersion"] as? String ?? "2025-06-18"
+            diag("initialize from client: \(params?["clientInfo"] ?? "<none>")")
+            sendResult(id: id ?? NSNull(), [
+                "protocolVersion": requestedVersion,
+                "capabilities": ["tools": [String: Any]()],
+                "serverInfo": ["name": "mailsentry-gateway-probe", "version": "0.1.0"],
+            ])
+        case "notifications/initialized", "notifications/cancelled":
+            break
+        case "ping":
+            sendResult(id: id ?? NSNull(), [:])
+        case "tools/list":
+            sendResult(id: id ?? NSNull(), ["tools": [probeToolDescriptor]])
+        case "tools/call":
+            let params = message["params"] as? [String: Any]
+            guard params?["name"] as? String == "mailsentry_probe" else {
+                sendError(id: id ?? NSNull(), code: -32602, message: "unknown tool")
+                continue
+            }
+            let report = runProbe(arguments: params?["arguments"] as? [String: Any] ?? [:])
+            sendResult(id: id ?? NSNull(), [
+                "content": [["type": "text", "text": report]],
+                "isError": false,
+            ])
+        default:
+            if let id {
+                sendError(id: id, code: -32601, message: "method not found: \(method ?? "<nil>")")
+            }
         }
     }
+    diag("stdin closed; exiting")
 }
 
-diag("stdin closed; exiting")
+// MARK: - Dispatch
+
+if CommandLine.arguments.contains("--probe") {
+    runProbeLoop()
+} else if CommandLine.arguments.contains("--check") {
+    await runCheck()
+} else {
+    await runGateway()
+}

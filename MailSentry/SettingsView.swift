@@ -74,28 +74,7 @@ private struct GatewaySettingsTab: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        Form {
-            Section("Agent action policy") {
-                Text("Every action an AI agent requests through the gateway — sending, moving, marking, flagging — requires your approval. Sending always requires approval; that is not configurable.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Picker("Unapproved actions expire after", selection: $model.gatewayActionExpiryMinutes) {
-                    Text("5 minutes").tag(5)
-                    Text("15 minutes").tag(15)
-                    Text("30 minutes").tag(30)
-                    Text("1 hour").tag(60)
-                }
-                Picker("Send limit (even with approval)", selection: $model.gatewaySendPerHour) {
-                    Text("5 per hour").tag(5)
-                    Text("10 per hour").tag(10)
-                    Text("20 per hour").tag(20)
-                }
-            }
-            Section {
-                Text("These settings apply only to agents configured to use the MailSentry gateway. Agents holding their own mail credentials are outside its control.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
+        GatewaySetupView(model: model)
     }
 }
 
@@ -145,8 +124,13 @@ private struct ThreatModelTab: View {
                     "Shows the evidence for each finding and can move high-confidence messages to Junk.",
                     "Runs entirely on your device.",
                 ])
+                group("The agent gateway", [
+                    "AI agents you connect through the MailSentry gateway read mail with hidden content already removed, and every mailbox action they request waits for your explicit approval.",
+                    "Outgoing mail an agent asks to send is scanned too — hidden payloads are denied automatically, and sends are rate-limited even with approval.",
+                    "This protection covers only agents configured to use the gateway. An agent holding its own mail credentials reads your mail directly, outside MailSentry's control.",
+                ])
                 group("What it does not do", [
-                    "It is not a firewall. Assistants that sync mail over IMAP or an API are not intercepted — they read mail independently of Apple Mail.",
+                    "The Mail extension is not a firewall. Assistants that sync mail over IMAP or an API with their own credentials are not intercepted — only agents routed through the gateway are.",
                     "It does not scan your existing inbox — Mail exposes no way to enumerate old messages.",
                     "It does not open attachments, and it records encrypted messages as not analyzable.",
                     "Quarantine is best-effort: moving a message to Junk does not block anything from reading it.",
