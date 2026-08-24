@@ -175,4 +175,4 @@ Stop after Task 8 and wait for review before touching detectors 3–5 or onboard
 - Nov 21: end-to-end flagging in real Mail + evidence view; 60+ fixtures
 - Dec 12: App Store submission
 - Jan: v1.1 Foundation Models layer (design exists; not now)
-- MCP gateway = **v2 of this app** (owner decision 2026-08-24, supersedes the earlier "separate project, not this repo" plan): same repo, same App Store listing, shipped as an update after the v1 submission is in. GatepostCore is the shared detection core. The Mail extension keeps zero network entitlement forever; only the gateway component gets network access. Gateway work stays on a branch until v1 is submitted.
+- MCP gateway = **v2 of this app** (owner decision 2026-08-24, supersedes the earlier "separate project, not this repo" plan): same repo, same App Store listing, shipped as an update after the v1 submission is in. GatepostCore is the shared detection core. The Mail extension keeps zero network entitlement forever; only the gateway component gets network access. Gateway work stays on a branch until v1 is submitted. Spec: `docs/phase2-gateway.md`.
