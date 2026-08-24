@@ -36,7 +36,7 @@ Project brief for the coding agent. Read fully before writing any code. This fil
 - Any network call from the extension (the extension target must have NO network entitlement, ever)
 - Attachment parsing/OCR (attachments are opaque in v1)
 - S/MIME handling (encrypted messages are recorded as "not analyzable")
-- MCP server, outbound agent policies, anything gateway-related
+- MCP server, outbound agent policies, anything gateway-related (now planned as **v2 of this app** — see Milestones — but still nothing gateway-shaped in v1 targets or the v1 submission)
 - Full-inbox scanning, spam/phishing detection, compose-side features
 - Deep-linking from companion app into Mail.app (MEMessage exposes no stable ID for this — show stored snapshots instead)
 
@@ -175,4 +175,4 @@ Stop after Task 8 and wait for review before touching detectors 3–5 or onboard
 - Nov 21: end-to-end flagging in real Mail + evidence view; 60+ fixtures
 - Dec 12: App Store submission
 - Jan: v1.1 Foundation Models layer (design exists; not now)
-- Mar: separate MCP gateway project (not this repo)
+- MCP gateway = **v2 of this app** (owner decision 2026-08-24, supersedes the earlier "separate project, not this repo" plan): same repo, same App Store listing, shipped as an update after the v1 submission is in. GatepostCore is the shared detection core. The Mail extension keeps zero network entitlement forever; only the gateway component gets network access. Gateway work stays on a branch until v1 is submitted.
