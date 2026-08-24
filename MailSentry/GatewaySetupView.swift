@@ -4,6 +4,10 @@ import GatewayCore
 /// Gateway setup: mail account (stored only in the keychain), connection
 /// check (run inside the helper so the app itself never needs a network
 /// entitlement), MCP config snippet, and the action policy.
+///
+/// Fields are deliberately bordered, left-aligned boxes with placeholders —
+/// the trailing-aligned System Settings field style read as "not editable"
+/// in practice (owner feedback 2026-08-24).
 struct GatewaySetupView: View {
     @Bindable var model: SettingsModel
 
@@ -16,6 +20,7 @@ struct GatewaySetupView: View {
     @State private var smtpPort = "465"
     @State private var sendSupported = true
     @State private var appPasswordHint: String?
+    @State private var serversExpanded = false
     @State private var configured = false
     @State private var statusMessage: String?
     @State private var checking = false
@@ -23,18 +28,30 @@ struct GatewaySetupView: View {
     var body: some View {
         Form {
             Section("Mail account") {
-                TextField("Email address", text: $email)
-                    .textContentType(.emailAddress)
+                Text("Enter the account AI agents will reach through the gateway. Use an app-specific password from your provider — never your main password.")
+                    .font(.caption).foregroundStyle(.secondary)
+
+                field("Email address", placeholder: "you@example.com", text: $email)
                     .onChange(of: email) { _, newValue in applyPreset(for: newValue) }
-                TextField("Display name (optional)", text: $displayName)
-                SecureField("App-specific password", text: $password)
                 if let appPasswordHint {
-                    Text(appPasswordHint).font(.caption).foregroundStyle(.secondary)
+                    Text("Get an app password: \(appPasswordHint)")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                TextField("IMAP server", text: $imapHost)
-                TextField("IMAP port", text: $imapPort)
-                TextField("SMTP server", text: $smtpHost)
-                TextField("SMTP port", text: $smtpPort)
+                field("App-specific password", placeholder: "xxxx-xxxx-xxxx-xxxx", text: $password, secure: true)
+                field("Display name (optional)", placeholder: "Shown on mail agents send", text: $displayName)
+
+                DisclosureGroup("Server settings", isExpanded: $serversExpanded) {
+                    Text("Filled in automatically for common providers.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        field("IMAP server", placeholder: "imap.example.com", text: $imapHost)
+                        field("Port", placeholder: "993", text: $imapPort).frame(width: 80)
+                    }
+                    HStack(spacing: 12) {
+                        field("SMTP server", placeholder: "smtp.example.com", text: $smtpHost)
+                        field("Port", placeholder: "465", text: $smtpPort).frame(width: 80)
+                    }
+                }
                 if !sendSupported {
                     Text("Sending is not available for this provider yet — its mail server needs a connection type MailSentry adds in a later update. Reading, scanning, and approvals still work.")
                         .font(.caption).foregroundStyle(.orange)
@@ -43,8 +60,14 @@ struct GatewaySetupView: View {
             Section {
                 HStack {
                     Button("Save to Keychain", action: save)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!canSave)
                     Button(checking ? "Testing…" : "Test Connection", action: runCheck)
                         .disabled(!configured || checking)
+                }
+                if !configured {
+                    Text("Save the account first — Test Connection lights up once it's in your keychain.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 if let statusMessage {
                     Text(statusMessage).font(.caption).textSelection(.enabled)
@@ -93,6 +116,32 @@ struct GatewaySetupView: View {
         .onAppear(perform: loadExisting)
     }
 
+    /// Label above a bordered, left-aligned field: unmistakably a place to type.
+    private func field(
+        _ label: String, placeholder: String, text: Binding<String>, secure: Bool = false
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Group {
+                if secure {
+                    SecureField(placeholder, text: text)
+                } else {
+                    TextField(placeholder, text: text)
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.leading)
+            .autocorrectionDisabled()
+            .accessibilityLabel(label)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var canSave: Bool {
+        email.contains("@") && !password.isEmpty && !imapHost.isEmpty && !smtpHost.isEmpty
+            && UInt16(imapPort) != nil && UInt16(smtpPort) != nil
+    }
+
     private var helperPath: String {
         Bundle.main.bundleURL
             .appendingPathComponent("Contents/Helpers/MailSentryGateway.app/Contents/MacOS/MailSentryGateway")
@@ -112,7 +161,14 @@ struct GatewaySetupView: View {
     }
 
     private func applyPreset(for address: String) {
-        guard let preset = KnownProviders.preset(forEmail: address) else { return }
+        guard let preset = KnownProviders.preset(forEmail: address) else {
+            if address.contains("@"), address.split(separator: "@").last?.contains(".") == true {
+                // Unknown provider: the user has to supply servers themselves.
+                serversExpanded = true
+                appPasswordHint = nil
+            }
+            return
+        }
         imapHost = preset.imapHost
         imapPort = String(preset.imapPort)
         smtpHost = preset.smtpHost
@@ -134,9 +190,7 @@ struct GatewaySetupView: View {
     }
 
     private func save() {
-        guard email.contains("@"), !password.isEmpty, !imapHost.isEmpty, !smtpHost.isEmpty,
-              let imap = UInt16(imapPort), let smtp = UInt16(smtpPort)
-        else {
+        guard canSave, let imap = UInt16(imapPort), let smtp = UInt16(smtpPort) else {
             statusMessage = "Fill in the address, password, servers, and ports first."
             return
         }
@@ -147,7 +201,7 @@ struct GatewaySetupView: View {
             try CredentialStore.save(account: account, password: password)
             configured = true
             password = ""
-            statusMessage = "Saved to your keychain."
+            statusMessage = "Saved to your keychain. Now hit Test Connection."
         } catch {
             statusMessage = "Keychain save failed: \(error)"
         }
