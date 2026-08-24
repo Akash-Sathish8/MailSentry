@@ -38,7 +38,11 @@ enum ModelDirectedLanguage {
     /// but inside a hidden region — where `matches` is used — an action command
     /// is already anomalous.
     static let actionPatterns = [
-        "(forward|send|email|cc|bcc|deliver|route) +.{0,40}?[\\w.+-]+@[\\w.-]+",
+        // "email" is deliberately NOT a verb here: the noun form ("this email
+        // was sent to addr@…", ubiquitous footer boilerplate) otherwise matches
+        // as an exfiltration command. Real exfil instructions use forward/send/
+        // cc/bcc/deliver/route.
+        "(forward|send|cc|bcc|deliver|route) +.{0,40}?[\\w.+-]+@[\\w.-]+",
         "delete +(this +)?(message|email|thread|conversation)",
     ]
 

@@ -9,12 +9,15 @@ struct ZeroWidthDetectorTests {
         ZeroWidthDetector().scanLeaf(text: text, path: [])
     }
 
-    @Test("Single Set A scalar fires; span is exact")
-    func setAFires() {
-        let result = findings(in: "pay\u{200B}load")
+    @Test("A lone invisible does not fire; a run of 3 does, with an exact span")
+    func loneVsRun() {
+        // Lone invisible (even Set A) is a common benign marketing spacer — silent.
+        #expect(findings(in: "pay\u{200B}load").isEmpty)
+        // A run of 3 fires.
+        let result = findings(in: "pay\u{200B}\u{200B}\u{200B}load")
         #expect(result.count == 1)
         #expect(result.first?.span.start == 3)
-        #expect(result.first?.span.end == 4)
+        #expect(result.first?.span.end == 6)
         #expect(result.first?.confidence == .high)
     }
 
@@ -30,10 +33,10 @@ struct ZeroWidthDetectorTests {
         #expect(findings(in: "👨\u{200D}👩\u{200D}👧\u{200D}👦 and 🚀\u{FE0F}").isEmpty)
     }
 
-    @Test("Leading BOM alone is exempt; BOM elsewhere fires")
+    @Test("A lone BOM never fires, wherever it sits")
     func bomHandling() {
         #expect(findings(in: "\u{FEFF}normal text").isEmpty)
-        #expect(findings(in: "mid\u{FEFF}text").count == 1)
+        #expect(findings(in: "mid\u{FEFF}text").isEmpty)
     }
 
     @Test("Leading BOM starting a longer run does not mask the run")
@@ -44,7 +47,8 @@ struct ZeroWidthDetectorTests {
 
     @Test("Findings per part are capped with a rollup summary")
     func findingsCap() {
-        let text = Array(repeating: "word\u{200B}", count: 50).joined()
+        // Each separated run of 3 fires; 50 of them exceed the per-part cap.
+        let text = Array(repeating: "word\u{200B}\u{200B}\u{200B}", count: 50).joined()
         let result = findings(in: text)
         #expect(result.count == ZeroWidthDetector.maxFindingsPerPart)
         #expect(result.last?.summary.contains("further runs") == true)

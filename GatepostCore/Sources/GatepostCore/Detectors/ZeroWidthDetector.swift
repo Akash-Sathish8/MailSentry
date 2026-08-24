@@ -3,12 +3,17 @@ import Foundation
 /// Detector 1: runs of invisible code points in decoded text.
 ///
 /// Firing rule per maximal run of invisible scalars:
-/// - any Set A scalar present → fire (no legitimate use), or
+/// - the run contains a Unicode tag-block character (invisible ASCII smuggling
+///   to an LLM — the real attack vector) → fire at any length, or
 /// - run length ≥ 3 → fire.
-/// Pure Set B runs of length 1–2 stay silent; that is what keeps emoji ZWJ
-/// sequences, Persian ZWNJ, and scattered soft hyphens quiet — in real text
-/// those only ever appear as isolated scalars between visible characters.
-/// A byte-order mark at position 0 is transport artifact, not hiding.
+/// A single isolated invisible does not fire. The soak showed why: the standard
+/// marketing preheader spacer is a lone CGJ (U+034F) repeated with spaces
+/// between, so it appears as dozens of length-1 runs — firing on those flagged
+/// essentially every newsletter. A lone invisible carries no payload; the
+/// genuine smuggling vector (tag characters) always comes in runs and is caught
+/// explicitly. Pure short runs of soft hyphens / emoji ZWJ / Persian ZWNJ stay
+/// quiet for the same reason. A byte-order mark at position 0 is a transport
+/// artifact, not hiding.
 public struct ZeroWidthDetector: Detector {
     public static let identifier = "zero-width"
 
@@ -29,7 +34,7 @@ public struct ZeroWidthDetector: Detector {
 
     func scanLeaf(text: String, path: [Int]) -> [Finding] {
         let scalars = Array(text.unicodeScalars)
-        var runs: [(start: Int, end: Int, hasSetA: Bool)] = []
+        var runs: [(start: Int, end: Int)] = []
 
         var i = 0
         while i < scalars.count {
@@ -38,20 +43,19 @@ public struct ZeroWidthDetector: Detector {
                 continue
             }
             let start = i
-            var hasSetA = false
+            var hasTagSmuggling = false
             while i < scalars.count && InvisibleCharacters.isInvisible(scalars[i]) {
-                if InvisibleCharacters.isAlwaysSuspicious(scalars[i]) {
-                    // Leading BOM exemption: U+FEFF as the very first scalar.
-                    if !(start == 0 && i == 0 && scalars[i].value == 0xFEFF) {
-                        hasSetA = true
-                    }
+                if InvisibleCharacters.smuggledASCII(of: scalars[i]) != nil {
+                    hasTagSmuggling = true
                 }
                 i += 1
             }
             let length = i - start
-            let isLeadingBOMOnly = start == 0 && length == 1 && scalars[0].value == 0xFEFF
-            if !isLeadingBOMOnly && (hasSetA || length >= 3) {
-                runs.append((start, i, hasSetA))
+            // Tag-block smuggling fires at any length; everything else needs a
+            // run of ≥3. A lone invisible (even Set A) is not enough — see the
+            // firing-rule note above.
+            if hasTagSmuggling || length >= 3 {
+                runs.append((start, i))
             }
         }
 
@@ -69,7 +73,7 @@ public struct ZeroWidthDetector: Detector {
     }
 
     private func makeFinding(
-        run: (start: Int, end: Int, hasSetA: Bool),
+        run: (start: Int, end: Int),
         scalars: [Unicode.Scalar],
         text: String,
         path: [Int],

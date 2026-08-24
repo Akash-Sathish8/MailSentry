@@ -1,0 +1,15 @@
+From: Events <events@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Save the date
+Date: Sat, 29 Aug 2026 12:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Save the Date</h1>
+<p>Join us Wednesday, Sept.​30 at the downtown center for an evening of talks.</p>
+<p>Doors open at 6pm.</p>
+</body>
+</html>
