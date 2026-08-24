@@ -10,6 +10,8 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             DetectorSettingsTab(model: model)
                 .tabItem { Label("Detectors", systemImage: "shield.lefthalf.filled") }
+            GatewaySettingsTab(model: model)
+                .tabItem { Label("Gateway", systemImage: "point.3.connected.trianglepath.dotted") }
             ThreatModelTab()
                 .tabItem { Label("Threat Model", systemImage: "text.book.closed") }
         }
@@ -65,6 +67,35 @@ private struct GeneralSettingsTab: View {
         } catch {
             eraseError = "Could not erase history. Try again."
         }
+    }
+}
+
+private struct GatewaySettingsTab: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section("Agent action policy") {
+                Text("Every action an AI agent requests through the gateway — sending, moving, marking, flagging — requires your approval. Sending always requires approval; that is not configurable.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Picker("Unapproved actions expire after", selection: $model.gatewayActionExpiryMinutes) {
+                    Text("5 minutes").tag(5)
+                    Text("15 minutes").tag(15)
+                    Text("30 minutes").tag(30)
+                    Text("1 hour").tag(60)
+                }
+                Picker("Send limit (even with approval)", selection: $model.gatewaySendPerHour) {
+                    Text("5 per hour").tag(5)
+                    Text("10 per hour").tag(10)
+                    Text("20 per hour").tag(20)
+                }
+            }
+            Section {
+                Text("These settings apply only to agents configured to use the MailSentry gateway. Agents holding their own mail credentials are outside its control.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

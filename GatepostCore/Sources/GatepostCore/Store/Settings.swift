@@ -57,4 +57,29 @@ public struct Settings: Sendable {
     public func setDetectorEnabled(_ id: String, _ enabled: Bool) {
         defaults.set(enabled, forKey: Self.detectorEnabledKey(id))
     }
+
+    // MARK: - Gateway (v2)
+
+    public static let gatewayActionExpiryMinutesKey = "gateway.actionExpiryMinutes"
+    public static let gatewaySendPerHourKey = "gateway.sendPerHour"
+
+    /// How long a pending agent action waits for approval before expiring.
+    public var gatewayActionExpiryMinutes: Int {
+        let value = defaults.integer(forKey: Self.gatewayActionExpiryMinutesKey)
+        return value > 0 ? value : 15
+    }
+
+    public func setGatewayActionExpiryMinutes(_ minutes: Int) {
+        defaults.set(minutes, forKey: Self.gatewayActionExpiryMinutesKey)
+    }
+
+    /// Backstop send rate even with approval; there is no "unlimited" value.
+    public var gatewaySendPerHour: Int {
+        let value = defaults.integer(forKey: Self.gatewaySendPerHourKey)
+        return value > 0 ? value : 10
+    }
+
+    public func setGatewaySendPerHour(_ perHour: Int) {
+        defaults.set(perHour, forKey: Self.gatewaySendPerHourKey)
+    }
 }

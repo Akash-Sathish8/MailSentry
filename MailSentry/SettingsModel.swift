@@ -41,12 +41,20 @@ final class SettingsModel {
     var retentionDays: Int? {
         didSet { settings.setRetentionDays(retentionDays) }
     }
+    var gatewayActionExpiryMinutes: Int {
+        didSet { settings.setGatewayActionExpiryMinutes(gatewayActionExpiryMinutes) }
+    }
+    var gatewaySendPerHour: Int {
+        didSet { settings.setGatewaySendPerHour(gatewaySendPerHour) }
+    }
     private(set) var detectorEnabled: [String: Bool]
 
     init(settings: Settings = Settings()) {
         self.settings = settings
         self.junkMoveEnabled = settings.junkMoveEnabled
         self.retentionDays = settings.retentionDays
+        self.gatewayActionExpiryMinutes = settings.gatewayActionExpiryMinutes
+        self.gatewaySendPerHour = settings.gatewaySendPerHour
         self.detectorEnabled = Dictionary(
             uniqueKeysWithValues: Self.detectors.map { ($0.id, settings.isDetectorEnabled($0.id)) })
     }

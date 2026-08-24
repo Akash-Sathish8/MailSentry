@@ -7,11 +7,18 @@ public struct GatewayToolContext: Sendable {
     public var client: IMAPClient
     public var store: FindingStore?
     public var activity: ActivityLog?
+    public var queue: ApprovalQueue?
+    public var policy: ActionPolicy
 
-    public init(client: IMAPClient, store: FindingStore? = nil, activity: ActivityLog? = nil) {
+    public init(
+        client: IMAPClient, store: FindingStore? = nil, activity: ActivityLog? = nil,
+        queue: ApprovalQueue? = nil, policy: ActionPolicy = ActionPolicy()
+    ) {
         self.client = client
         self.store = store
         self.activity = activity
+        self.queue = queue
+        self.policy = policy
     }
 
     func log(tool: String, argsSummary: String, tier: String? = nil, outcome: String, startedAt: Date) async {
@@ -243,18 +250,3 @@ struct GetMessageTool: MCPTool {
     }
 }
 
-/// Real implementation arrives with the approval queue (G5).
-struct GetActionStatusTool: MCPTool {
-    let context: GatewayToolContext
-    let name = "get_action_status"
-    let description = "Reports the status of a previously requested action."
-    let inputSchema: JSONValue = [
-        "type": "object",
-        "properties": ["action_id": ["type": "string"]],
-        "required": ["action_id"],
-    ]
-
-    func call(arguments: JSONValue) async -> ToolResult {
-        .error("no such action")
-    }
-}

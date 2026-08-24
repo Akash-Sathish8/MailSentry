@@ -13,6 +13,10 @@ public enum GatewayServer {
             ListMessagesTool(context: context),
             SearchMessagesTool(context: context),
             GetMessageTool(context: context),
+            SendMessageTool(context: context),
+            MoveMessageTool(context: context),
+            MarkReadTool(context: context),
+            FlagMessageTool(context: context),
             GetActionStatusTool(context: context),
         ]
     }
