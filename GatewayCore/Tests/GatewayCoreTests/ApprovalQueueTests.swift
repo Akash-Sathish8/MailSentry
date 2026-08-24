@@ -124,7 +124,8 @@ private func sendAction(createdAt: Date, expiryMinutes: Int = 15) -> PendingActi
         // would fail loudly.
         let transport = ScriptedTransport(entries: [])
         let context = GatewayToolContext(
-            client: IMAPClient(transport: transport), queue: queue)
+            client: IMAPClient(transport: transport), queue: queue,
+            identity: SendIdentity(address: "akash@example.com"))
 
         let result = await SendMessageTool(context: context).call(arguments: [
             "to": ["bob@example.com"], "subject": "Hi", "body_text": "Body",

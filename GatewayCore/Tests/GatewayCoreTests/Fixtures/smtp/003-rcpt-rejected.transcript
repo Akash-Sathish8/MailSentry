@@ -1,0 +1,10 @@
+# A rejected recipient is a structured error naming the address.
+S: 220 smtp.example.com ready
+C: EHLO mailsentry.local
+S: 250 smtp.example.com
+C: AUTH PLAIN AGFrYXNoQGV4YW1wbGUuY29tAHN3b3JkZmlzaA==
+S: 235 Accepted
+C: MAIL FROM:<akash@example.com>
+S: 250 OK
+C: RCPT TO:<bad@example.com>
+S: 550 5.1.1 User unknown

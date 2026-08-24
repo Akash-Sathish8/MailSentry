@@ -1,0 +1,13 @@
+# Server rejects AUTH PLAIN; client falls back to AUTH LOGIN.
+S: 220 smtp.example.com ready
+C: EHLO mailsentry.local
+S: 250-smtp.example.com
+S: 250 AUTH LOGIN
+C: AUTH PLAIN AGFrYXNoQGV4YW1wbGUuY29tAHN3b3JkZmlzaA==
+S: 504 5.7.4 Unrecognized authentication type
+C: AUTH LOGIN
+S: 334 VXNlcm5hbWU6
+C: YWthc2hAZXhhbXBsZS5jb20=
+S: 334 UGFzc3dvcmQ6
+C: c3dvcmRmaXNo
+S: 235 2.7.0 Accepted

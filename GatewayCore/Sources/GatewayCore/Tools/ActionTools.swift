@@ -65,13 +65,66 @@ struct SendMessageTool: MCPTool {
         guard let body = arguments["body_text"]?.stringValue else {
             return .error("missing required argument: body_text")
         }
+        guard let identity = context.identity else {
+            return .error("send_message unavailable: no sending identity is configured")
+        }
+
+        // Build the actual outgoing artifact now and scan it — an injected
+        // agent must not be able to relay hidden payloads under the user's
+        // identity. Invalid addresses fail here too, before anything queues.
+        let builtBytes: Data
+        do {
+            builtBytes = try RFC5322Builder.build(
+                OutgoingMessage(
+                    fromDisplayName: identity.displayName, fromAddress: identity.address,
+                    to: to, subject: subject, bodyText: body,
+                    inReplyTo: arguments["in_reply_to"]?.stringValue, date: Date()))
+        } catch {
+            return .error("send_message rejected: \(error)")
+        }
+
         let payload = PendingAction.SendPayload(
             to: to, subject: subject, bodyText: body,
             inReplyTo: arguments["in_reply_to"]?.stringValue)
-        return await enqueue(
-            .send(payload), context: context, tool: name,
-            argsSummary: "to=\(to.joined(separator: ",")) subject=\(subject.prefix(60))")
+        let argsSummary = "to=\(to.joined(separator: ",")) subject=\(subject.prefix(60))"
+
+        let outboundFindings = MessageScanner().scan(builtBytes).findings
+        if !outboundFindings.isEmpty {
+            let detectors = Set(outboundFindings.map(\.detectorID)).sorted().joined(separator: ", ")
+            return await enqueueDenied(
+                .send(payload), reason: "outbound scan found hidden content (\(detectors))",
+                context: context, tool: name, argsSummary: argsSummary)
+        }
+        if let limiter = context.rateLimiter,
+           !limiter.allowsSend(perHour: context.policy.sendPerHour) {
+            return await enqueueDenied(
+                .send(payload), reason: "send rate limit reached (\(context.policy.sendPerHour)/hour)",
+                context: context, tool: name, argsSummary: argsSummary)
+        }
+        return await enqueue(.send(payload), context: context, tool: name, argsSummary: argsSummary)
     }
+}
+
+/// Records the request as auto-denied — visible in the app's history — and
+/// tells the agent plainly why.
+private func enqueueDenied(
+    _ kind: PendingAction.Kind, reason: String, context: GatewayToolContext, tool: String,
+    argsSummary: String
+) async -> ToolResult {
+    let started = Date()
+    guard let queue = context.queue else {
+        return .error("\(tool) unavailable: approval queue is not configured")
+    }
+    let action = PendingAction(
+        kind: kind, createdAt: started, expiresAt: context.policy.expiryDate(from: started))
+    try? queue.enqueue(action)
+    try? queue.markDenied(id: action.id, reason: reason, at: started)
+    await context.log(tool: tool, argsSummary: argsSummary, outcome: "denied", startedAt: started)
+    return .json(.object([
+        "status": .string("denied"),
+        "action_id": .string(action.id.uuidString),
+        "reason": .string(reason),
+    ]))
 }
 
 struct MoveMessageTool: MCPTool {

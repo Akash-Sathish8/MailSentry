@@ -9,16 +9,21 @@ public struct GatewayToolContext: Sendable {
     public var activity: ActivityLog?
     public var queue: ApprovalQueue?
     public var policy: ActionPolicy
+    public var identity: SendIdentity?
+    public var rateLimiter: RateLimiter?
 
     public init(
         client: IMAPClient, store: FindingStore? = nil, activity: ActivityLog? = nil,
-        queue: ApprovalQueue? = nil, policy: ActionPolicy = ActionPolicy()
+        queue: ApprovalQueue? = nil, policy: ActionPolicy = ActionPolicy(),
+        identity: SendIdentity? = nil, rateLimiter: RateLimiter? = nil
     ) {
         self.client = client
         self.store = store
         self.activity = activity
         self.queue = queue
         self.policy = policy
+        self.identity = identity
+        self.rateLimiter = rateLimiter
     }
 
     func log(tool: String, argsSummary: String, tier: String? = nil, outcome: String, startedAt: Date) async {

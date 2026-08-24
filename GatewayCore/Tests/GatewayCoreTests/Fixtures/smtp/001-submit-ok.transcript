@@ -1,0 +1,22 @@
+# Happy path: EHLO with multiline reply, AUTH PLAIN, submit with dot-stuffing.
+S: 220 smtp.example.com ESMTP ready
+C: EHLO mailsentry.local
+S: 250-smtp.example.com
+S: 250-AUTH PLAIN LOGIN
+S: 250 8BITMIME
+C: AUTH PLAIN AGFrYXNoQGV4YW1wbGUuY29tAHN3b3JkZmlzaA==
+S: 235 2.7.0 Accepted
+C: MAIL FROM:<akash@example.com>
+S: 250 OK
+C: RCPT TO:<bob@example.com>
+S: 250 OK
+C: DATA
+S: 354 End data with <CR><LF>.<CR><LF>
+C: Subject: Hi
+C:
+C: Body line
+C: ..dotted line
+C: .
+S: 250 2.0.0 Queued
+C: QUIT
+S: 221 Bye

@@ -94,8 +94,8 @@ enum TranscriptError: Error {
 ///   `S<eml f`  — the named .eml fixture's raw bytes as an IMAP literal
 ///   `!drop`    — server closes the connection
 ///   `#`, blank — ignored
-func loadTranscript(_ name: String) throws -> [ScriptEntry] {
-    guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Fixtures/imap"),
+func loadTranscript(_ name: String, subdirectory: String = "Fixtures/imap") throws -> [ScriptEntry] {
+    guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: subdirectory),
           let text = try? String(contentsOf: url, encoding: .utf8)
     else {
         throw TranscriptError.missingFixture(name)
@@ -106,9 +106,9 @@ func loadTranscript(_ name: String) throws -> [ScriptEntry] {
         let line = rawLine.hasSuffix("\r") ? String(rawLine.dropLast()) : rawLine
         if line.isEmpty || line.hasPrefix("#") { continue }
 
-        if line.hasPrefix("C: ") {
+        if line.hasPrefix("C: ") || line == "C:" {
             entries.append(.expectClient(Data("\(line.dropFirst(3))\r\n".utf8)))
-        } else if line.hasPrefix("S: ") {
+        } else if line.hasPrefix("S: ") || line == "S:" {
             entries.append(.serverSend(Data("\(line.dropFirst(3))\r\n".utf8)))
         } else if line.hasPrefix("S<eml ") {
             let fixtureName = String(line.dropFirst(6))

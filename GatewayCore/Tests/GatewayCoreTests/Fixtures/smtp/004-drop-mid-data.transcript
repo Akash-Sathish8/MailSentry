@@ -1,0 +1,11 @@
+# Connection dies after DATA: structured error, no crash.
+S: 220 smtp.example.com ready
+C: EHLO mailsentry.local
+S: 250 smtp.example.com
+C: MAIL FROM:<akash@example.com>
+S: 250 OK
+C: RCPT TO:<bob@example.com>
+S: 250 OK
+C: DATA
+S: 354 Go ahead
+!drop

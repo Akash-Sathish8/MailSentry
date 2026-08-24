@@ -1,0 +1,7 @@
+# Executor path for an approved move: SELECT (writable) then UID MOVE.
+S: * OK [CAPABILITY IMAP4rev1 MOVE] test server ready
+C: a1 SELECT "INBOX"
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a1 OK SELECT completed
+C: a2 UID MOVE 5 "Archive"
+S: a2 OK MOVE completed

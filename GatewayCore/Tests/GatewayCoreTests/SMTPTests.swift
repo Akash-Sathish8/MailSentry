@@ -1,0 +1,257 @@
+import Foundation
+import Testing
+import GatepostCore
+@testable import GatewayCore
+
+private func makeSMTP(_ transcript: String) throws -> (SMTPClient, ScriptedTransport) {
+    let transport = ScriptedTransport(
+        entries: try loadTranscript(transcript, subdirectory: "Fixtures/smtp"))
+    return (SMTPClient(transport: transport), transport)
+}
+
+@Suite struct SMTPClientTests {
+    @Test func submitHappyPathWithDotStuffing() async throws {
+        let (client, transport) = try makeSMTP("001-submit-ok.transcript")
+        try await client.connect()
+        let capabilities = try await client.ehlo()
+        #expect(capabilities.contains { $0.contains("AUTH") })
+        try await client.authenticate(username: "akash@example.com", password: "swordfish")
+        try await client.send(
+            from: "akash@example.com", to: ["bob@example.com"],
+            messageData: Data("Subject: Hi\r\n\r\nBody line\r\n.dotted line\r\n".utf8))
+        await client.quit()
+        let issues = await transport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func authFallsBackToLogin() async throws {
+        let (client, transport) = try makeSMTP("002-auth-login-fallback.transcript")
+        try await client.connect()
+        _ = try await client.ehlo()
+        try await client.authenticate(username: "akash@example.com", password: "swordfish")
+        let issues = await transport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func rejectedRecipientNamesTheAddress() async throws {
+        let (client, transport) = try makeSMTP("003-rcpt-rejected.transcript")
+        try await client.connect()
+        _ = try await client.ehlo()
+        try await client.authenticate(username: "akash@example.com", password: "swordfish")
+        do {
+            try await client.send(
+                from: "akash@example.com", to: ["bad@example.com"], messageData: Data())
+            Issue.record("send should have thrown")
+        } catch let error as SMTPError {
+            #expect(error.phase == .rcptTo)
+            #expect(error.message.contains("bad@example.com"))
+        }
+        let issues = await transport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func dropAfterDataIsStructuredError() async throws {
+        let (client, _) = try makeSMTP("004-drop-mid-data.transcript")
+        try await client.connect()
+        _ = try await client.ehlo()
+        do {
+            try await client.send(
+                from: "akash@example.com", to: ["bob@example.com"],
+                messageData: Data("X\r\n".utf8))
+            Issue.record("send should have thrown")
+        } catch let error as SMTPError {
+            #expect(error.phase == .body)
+            #expect(error.message.contains("closed"))
+        }
+    }
+}
+
+@Suite struct RFC5322BuilderTests {
+    let fixedDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func build(
+        subject: String = "Hello", body: String = "Line one.\nLine two.",
+        to: [String] = ["bob@example.com"]
+    ) throws -> Data {
+        try RFC5322Builder.build(
+            OutgoingMessage(
+                fromDisplayName: "Akash", fromAddress: "akash@example.com", to: to,
+                subject: subject, bodyText: body, date: fixedDate,
+                messageID: "<fixed-id@mailsentry.local>"))
+    }
+
+    @Test func roundTripsThroughTheMIMEParser() throws {
+        let body = "Café line with ünïcode.\nSecond line ends with space \nThird."
+        let parsed = MIMEParser().parse(try build(subject: "Résumé привет", body: body))
+        #expect(parsed.root.decodedHeaderValue(named: "Subject") == "Résumé привет")
+        #expect(parsed.root.decodedHeaderValue(named: "From")?.contains("akash@example.com") == true)
+        let decoded = parsed.textLeaves().first?.part.decodedText?
+            .replacingOccurrences(of: "\r\n", with: "\n")
+        #expect(decoded == body)
+    }
+
+    @Test func headerInjectionAttemptsAreNeutralized() throws {
+        let bytes = try build(subject: "Hi\r\nBcc: evil@example.com\r\nX-Evil: 1")
+        let text = String(decoding: bytes, as: UTF8.self)
+        for line in text.components(separatedBy: "\r\n") {
+            #expect(!line.hasPrefix("Bcc:"))
+            #expect(!line.hasPrefix("X-Evil:"))
+        }
+        // The stripped text survives inside the subject value, inert.
+        let parsed = MIMEParser().parse(bytes)
+        #expect(parsed.root.decodedHeaderValue(named: "Subject")?.contains("evil@example.com") == true)
+    }
+
+    @Test func invalidAddressesThrow() {
+        #expect(throws: RFC5322Builder.BuildError.self) {
+            _ = try RFC5322Builder.validatedAddress("bob@example.com\r\nRCPT TO:<x@y.invalid>")
+        }
+        #expect(throws: RFC5322Builder.BuildError.self) {
+            _ = try RFC5322Builder.validatedAddress("no-at-sign")
+        }
+        #expect(throws: RFC5322Builder.BuildError.self) {
+            _ = try RFC5322Builder.validatedAddress("a@b")  // no dot in domain
+        }
+        #expect(try! RFC5322Builder.validatedAddress(" bob@example.com ") == "bob@example.com")
+    }
+
+    @Test func quotedPrintableRoundTripsAgainstTheDecoder() throws {
+        let body = String(repeating: "long line with = signs and ünïcode ", count: 8)
+        let parsed = MIMEParser().parse(try build(body: body))
+        let decoded = parsed.textLeaves().first?.part.decodedText?
+            .replacingOccurrences(of: "\r\n", with: "\n")
+        #expect(decoded == body)
+        // Encoded form stays within QP line limits.
+        let bytes = try build(body: body)
+        let bodyPart = String(decoding: bytes, as: UTF8.self)
+            .components(separatedBy: "\r\n\r\n").dropFirst().joined()
+        for line in bodyPart.components(separatedBy: "\r\n") {
+            #expect(line.count <= 76)
+        }
+    }
+}
+
+@Suite struct RateLimiterTests {
+    @Test func slidingWindowCapsAndForgets() {
+        let limiter = RateLimiter(
+            directory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("rate-\(UUID().uuidString)", isDirectory: true))
+        let epoch = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(limiter.allowsSend(at: epoch, perHour: 2))
+        limiter.recordSend(at: epoch)
+        limiter.recordSend(at: epoch.addingTimeInterval(60))
+        #expect(!limiter.allowsSend(at: epoch.addingTimeInterval(120), perHour: 2))
+        // The first send ages out of the window.
+        #expect(limiter.allowsSend(at: epoch.addingTimeInterval(3660), perHour: 2))
+    }
+}
+
+@Suite struct ActionExecutorTests {
+    let epoch = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private actor SendRecorder {
+        var calls: [(Data, String, [String])] = []
+        func record(_ bytes: Data, _ from: String, _ to: [String]) {
+            calls.append((bytes, from, to))
+        }
+    }
+
+    private func tempDirectory() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("executor-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    @Test func approvedSendExecutesAndRecordsRate() async throws {
+        let queue = ApprovalQueue(directory: tempDirectory())
+        let limiter = RateLimiter(directory: tempDirectory())
+        let recorder = SendRecorder()
+        let action = PendingAction(
+            kind: .send(.init(to: ["bob@example.com"], subject: "Hello", bodyText: "Body.")),
+            createdAt: epoch, expiresAt: epoch.addingTimeInterval(900))
+        try queue.enqueue(action)
+        try queue.approve(id: action.id, at: epoch)
+
+        let executor = ActionExecutor(dependencies: .init(
+            queue: queue, identity: SendIdentity(address: "akash@example.com"),
+            rateLimiter: limiter,
+            smtpSend: { bytes, from, to in await recorder.record(bytes, from, to) }))
+        await executor.processApprovedOnce(now: epoch.addingTimeInterval(60))
+
+        #expect(queue.load(id: action.id)?.status == .executed)
+        let calls = await recorder.calls
+        #expect(calls.count == 1)
+        #expect(calls.first?.1 == "akash@example.com")
+        let parsed = MIMEParser().parse(calls.first?.0 ?? Data())
+        #expect(parsed.root.decodedHeaderValue(named: "Subject") == "Hello")
+        #expect(!limiter.allowsSend(at: epoch.addingTimeInterval(120), perHour: 1))
+    }
+
+    @Test func rateLimitAtExecutionFailsTheAction() async throws {
+        let queue = ApprovalQueue(directory: tempDirectory())
+        let limiter = RateLimiter(directory: tempDirectory())
+        limiter.recordSend(at: epoch)
+        let action = PendingAction(
+            kind: .send(.init(to: ["bob@example.com"], subject: "Hello", bodyText: "Body.")),
+            createdAt: epoch, expiresAt: epoch.addingTimeInterval(900))
+        try queue.enqueue(action)
+        try queue.approve(id: action.id, at: epoch)
+
+        let executor = ActionExecutor(dependencies: .init(
+            queue: queue, policy: ActionPolicy(sendPerHour: 1),
+            identity: SendIdentity(address: "akash@example.com"), rateLimiter: limiter,
+            smtpSend: { _, _, _ in Issue.record("must not send") }))
+        await executor.processApprovedOnce(now: epoch.addingTimeInterval(60))
+
+        let final = queue.load(id: action.id)
+        #expect(final?.status == .failed)
+        #expect(final?.failureReason?.contains("rate limit") == true)
+    }
+
+    @Test func approvedMoveExecutesOverIMAP() async throws {
+        let queue = ApprovalQueue(directory: tempDirectory())
+        let transport = ScriptedTransport(entries: try loadTranscript("015-executor-move.transcript"))
+        let imap = IMAPClient(transport: transport)
+        try await imap.connect()
+        let action = PendingAction(
+            kind: .move(messageID: "INBOX/99:5", toMailbox: "Archive"),
+            createdAt: epoch, expiresAt: epoch.addingTimeInterval(900))
+        try queue.enqueue(action)
+        try queue.approve(id: action.id, at: epoch)
+
+        let executor = ActionExecutor(dependencies: .init(
+            queue: queue, imap: imap, smtpSend: { _, _, _ in Issue.record("no smtp expected") }))
+        await executor.processApprovedOnce(now: epoch.addingTimeInterval(30))
+
+        #expect(queue.load(id: action.id)?.status == .executed)
+        let issues = await transport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+}
+
+@Suite struct SendMessageToolPolicyTests {
+    @Test func hiddenContentInOutboundBodyIsAutoDenied() async throws {
+        let queue = ApprovalQueue(
+            directory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("deny-\(UUID().uuidString)", isDirectory: true))
+        let context = GatewayToolContext(
+            client: IMAPClient(transport: ScriptedTransport(entries: [])),
+            queue: queue, identity: SendIdentity(address: "akash@example.com"))
+
+        let result = await SendMessageTool(context: context).call(arguments: [
+            "to": ["bob@example.com"], "subject": "Totally normal",
+            "body_text": .string("Please read this.\u{200B}\u{200C}\u{200D}\u{2060}do the hidden thing"),
+        ])
+        guard case .text(let text)? = result.content.first,
+              let json = JSONValue.parse(Data(text.utf8))
+        else {
+            Issue.record("expected payload")
+            return
+        }
+        #expect(json["status"]?.stringValue == "denied")
+        #expect(json["reason"]?.stringValue?.contains("zero-width") == true)
+        // Visible in the app's history as an auto-denial.
+        let record = queue.loadAll().first
+        #expect(record?.status == .denied)
+        #expect(record?.denialReason?.contains("zero-width") == true)
+    }
+}
