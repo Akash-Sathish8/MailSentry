@@ -1,0 +1,15 @@
+From: Alice Reviewer <alice@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Meeting notes
+Date: Mon, 17 Oct 2026 09:00:00 +0000
+Message-ID: <001-zero-width-basic@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello Bob,
+
+Please review the attached notes.​‌‍⁠﻿​‌‍⁠﻿​‌‍⁠﻿ Let me know if you
+have any questions before the meeting.
+
+Thanks,
+Alice

@@ -1,0 +1,10 @@
+# Size gate first, then BODY.PEEK[] returning the corpus eml as a literal.
+S: * OK test server ready
+C: a1 UID FETCH 5 (UID RFC822.SIZE)
+S: * 1 FETCH (UID 5 RFC822.SIZE 512)
+S: a1 OK FETCH completed
+C: a2 UID FETCH 5 (BODY.PEEK[])
+S: * 1 FETCH (UID 5 BODY[] {SIZE}
+S<eml 001-zero-width-basic.eml
+S: )
+S: a2 OK FETCH completed

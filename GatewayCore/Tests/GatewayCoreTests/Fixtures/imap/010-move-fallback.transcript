@@ -1,0 +1,9 @@
+# No MOVE capability: COPY + \Deleted + UID EXPUNGE (UIDPLUS present).
+S: * OK [CAPABILITY IMAP4rev1 UIDPLUS] test server ready
+C: a1 UID COPY 42 "Quarantine"
+S: a1 OK COPY completed
+C: a2 UID STORE 42 +FLAGS.SILENT (\Deleted)
+S: a2 OK STORE completed
+C: a3 UID EXPUNGE 42
+S: * 7 EXPUNGE
+S: a3 OK EXPUNGE completed

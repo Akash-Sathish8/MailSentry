@@ -1,0 +1,7 @@
+# EXAMINE (read-only) captures UIDVALIDITY and EXISTS.
+S: * OK test server ready
+C: a1 EXAMINE "INBOX"
+S: * 172 EXISTS
+S: * OK [UIDVALIDITY 3857529045] UIDs valid
+S: * FLAGS (\Answered \Flagged \Deleted \Seen \Draft)
+S: a1 OK [READ-ONLY] EXAMINE completed

@@ -1,0 +1,8 @@
+# Greeting carries capabilities; login uses literals for both credentials.
+S: * OK [CAPABILITY IMAP4rev1] test server ready
+C: a1 LOGIN {17}
+S: + OK
+C: akash@example.com {9}
+S: + OK
+C: swordfish
+S: a1 OK LOGIN completed

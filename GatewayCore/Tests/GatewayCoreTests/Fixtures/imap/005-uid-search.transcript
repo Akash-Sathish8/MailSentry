@@ -1,0 +1,4 @@
+S: * OK test server ready
+C: a1 UID SEARCH SINCE 1-Jan-2026
+S: * SEARCH 4827313 4827943 4828442
+S: a1 OK SEARCH completed

@@ -1,0 +1,5 @@
+# Server advertises MOVE; single command path.
+S: * OK [CAPABILITY IMAP4rev1 MOVE UIDPLUS] test server ready
+C: a1 UID MOVE 42 "Quarantine"
+S: * OK moved
+S: a1 OK MOVE completed

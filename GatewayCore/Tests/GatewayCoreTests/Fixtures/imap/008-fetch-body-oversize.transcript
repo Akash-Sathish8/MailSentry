@@ -1,0 +1,5 @@
+# The size gate refuses before any body fetch goes out.
+S: * OK test server ready
+C: a1 UID FETCH 9 (UID RFC822.SIZE)
+S: * 1 FETCH (UID 9 RFC822.SIZE 999999999)
+S: a1 OK FETCH completed

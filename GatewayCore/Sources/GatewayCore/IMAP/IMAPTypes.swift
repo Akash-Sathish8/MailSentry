@@ -1,0 +1,112 @@
+import Foundation
+
+public struct Mailbox: Sendable, Equatable {
+    public var name: String
+    public var attributes: [String]
+    public var delimiter: String?
+
+    public init(name: String, attributes: [String] = [], delimiter: String? = nil) {
+        self.name = name
+        self.attributes = attributes
+        self.delimiter = delimiter
+    }
+
+    /// \Noselect mailboxes are hierarchy placeholders, not fetchable.
+    public var isSelectable: Bool {
+        !attributes.contains { $0.caseInsensitiveCompare("\\Noselect") == .orderedSame }
+    }
+}
+
+public struct SelectedMailbox: Sendable, Equatable {
+    public var name: String
+    /// Part of the stable cross-session message id (`mailbox/UIDVALIDITY:UID`);
+    /// a change invalidates every id previously handed to an agent.
+    public var uidValidity: Int?
+    public var exists: Int?
+
+    public init(name: String, uidValidity: Int? = nil, exists: Int? = nil) {
+        self.name = name
+        self.uidValidity = uidValidity
+        self.exists = exists
+    }
+}
+
+public struct IMAPAddress: Sendable, Equatable {
+    public var name: String?
+    public var mailbox: String?
+    public var host: String?
+
+    public init(name: String? = nil, mailbox: String? = nil, host: String? = nil) {
+        self.name = name
+        self.mailbox = mailbox
+        self.host = host
+    }
+
+    public var email: String? {
+        guard let mailbox, let host else { return nil }
+        return "\(mailbox)@\(host)"
+    }
+}
+
+/// Raw envelope fields as the server sent them. RFC 2047 decoding is a
+/// presentation concern handled above this layer.
+public struct IMAPEnvelope: Sendable, Equatable {
+    public var date: String?
+    public var subject: String?
+    public var from: [IMAPAddress]
+    public var to: [IMAPAddress]
+    public var inReplyTo: String?
+    public var messageID: String?
+
+    public init(
+        date: String? = nil, subject: String? = nil, from: [IMAPAddress] = [],
+        to: [IMAPAddress] = [], inReplyTo: String? = nil, messageID: String? = nil
+    ) {
+        self.date = date
+        self.subject = subject
+        self.from = from
+        self.to = to
+        self.inReplyTo = inReplyTo
+        self.messageID = messageID
+    }
+}
+
+public struct MessageSummary: Sendable, Equatable {
+    public var uid: Int
+    public var flags: [String]
+    public var size: Int?
+    public var envelope: IMAPEnvelope?
+
+    public init(uid: Int, flags: [String] = [], size: Int? = nil, envelope: IMAPEnvelope? = nil) {
+        self.uid = uid
+        self.flags = flags
+        self.size = size
+        self.envelope = envelope
+    }
+}
+
+public struct IMAPError: Error, Sendable, CustomStringConvertible {
+    public enum Kind: Sendable, Equatable {
+        case connectionClosed
+        case commandFailed
+        case parseError
+        case tooLarge
+        case timeout
+        case notFound
+    }
+
+    public var kind: Kind
+    public var message: String
+    /// Human text from the server's NO/BAD, kept verbatim for diagnostics.
+    public var serverText: String?
+
+    public init(kind: Kind, message: String, serverText: String? = nil) {
+        self.kind = kind
+        self.message = message
+        self.serverText = serverText
+    }
+
+    public var description: String {
+        serverText.map { "\(message) (server: \($0))" } ?? message
+    }
+}

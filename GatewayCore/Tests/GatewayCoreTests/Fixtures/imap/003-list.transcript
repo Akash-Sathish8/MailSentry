@@ -1,0 +1,7 @@
+# LIST with attributes, a noselect node, and an escaped quote in a name.
+S: * OK test server ready
+C: a1 LIST "" "*"
+S: * LIST (\HasNoChildren) "/" "INBOX"
+S: * LIST (\HasChildren \Noselect) "/" "Archive"
+S: * LIST (\HasNoChildren) "/" "Sent \"Items\""
+S: a1 OK LIST completed
