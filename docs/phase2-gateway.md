@@ -5,7 +5,7 @@ Status: **built through G8's code scope**, 2026-08-24. Lives on the `gateway` br
 ## Build status (2026-08-24)
 
 - **G2–G7 complete, G8 code complete.** MCP layer, IMAP/SMTP clients, sanitized read tools, approval queue + executor, setup UX, hardening (idle timeouts, flood caps, oversized-literal discard, fuzz harness). 62 GatewayCore tests + 130 GatepostCore tests green; full project compiles.
-- **G1 pending user steps:** signed build needs an Apple ID session in Xcode to register the new helper App ID; then the Claude Desktop probe run (`--probe` mode of the gateway binary; deleted after the verdict). Everything since G2 is transport-agnostic, so a G1 failure still only swaps Option A→B.
+- **G1 verdict (2026-08-24): Option A — stdio — confirmed on real hardware.** Claude Desktop launched the sandboxed helper from `/Applications/MailSentry.app/Contents/Helpers/`, completed the MCP handshake, and all three checks passed: keychain access-group read (`6LUH3937N2.com.akashsathish.mailsentry.shared`, via the app-seeded item), app-group write/read, outbound TLS to imap.mail.me.com:993. Sandbox verified applied (container HOME). Automatic signing provisioned the helper App ID (`Mac Team Provisioning Profile: *`, keychain groups wildcard `6LUH3937N2.*`). The probe read a deliberate 10-byte placeholder — the channel proof; the runtime credential item (`CredentialStore`, same access group + data-protection keychain) is exercised by Setup's "Test Connection" and the soak. Probe code deleted after the verdict, as specified.
 - **G8 remaining (user-present):** live soak with a real account + agent, VoiceOver/keyboard pass on the new views.
 
 **Deviations from this spec, recorded:**

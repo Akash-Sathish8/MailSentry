@@ -7,12 +7,6 @@ struct MailSentryApp: App {
     @State private var activity = ActivityModel()
     @State private var showOnboarding = !UserDefaults.standard.bool(forKey: OnboardingView.completedKey)
 
-    init() {
-        #if DEBUG
-        GatewayProbeSeed.seedIfNeeded()
-        #endif
-    }
-
     var body: some Scene {
         WindowGroup {
             TabView {
