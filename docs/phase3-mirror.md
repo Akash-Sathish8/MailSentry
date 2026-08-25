@@ -8,11 +8,14 @@ MailSentry continuously mirrors NEW inbox mail into a separate, low-privilege ma
 
 Complements phase 2: gateway = sanitized read + approval-gated actions for MCP agents; mirror = sanitized read for everything else.
 
+The mirror is also the privacy boundary. Give out an alias (Gmail `+tag`, iCloud alias, Hide My Email, custom domain) instead of your main address: that mail still lands in your real inbox as normal, but it is never mirrored and never returned by gateway read tools — agents can't see it. MailSentry doesn't create or manage aliases; it only decides what agents see.
+
 **Precision rules:**
 - Never claim "entirely on-device" unqualified: scanning happens on the Mac, but sanitized copies are stored in the user's own provider account. MailSentry operates no servers and receives nothing.
 - The guarantee is read-isolation from the real account. Safe-account credentials can still send from, delete from, and read everything in THAT account; action-safety is the gateway's job, and the threat-model page says so.
 - Sanitized does not mean trustworthy: only hidden-text vectors are removed; instructions in visible text pass through.
 - Honest limits, stated in-app: Mac must be on, logged in, awake; up to 60 s lag; new mail only, INBOX only; no read/delete sync in either direction; attachments, HTML formatting, and link destinations are removed.
+- Attribution is header-based and fails closed: the agent may see less than your inbox, never more. Mail without positive attribution to the main address (BCC'd mail, some mailing-list mail on providers that add no `Delivered-To`) stays private. State this in-app; never claim the agent sees "everything except aliases."
 
 ## Decisions (locked at design review, 2026-08-24)
 
@@ -27,9 +30,17 @@ Complements phase 2: gateway = sanitized read + approval-gated actions for MCP a
 - The mirror writes its own `Gateway/mirror-activity.log` (ActivityLog is single-process); FindingRecords deduped by fingerprint, new `source: .mirror`.
 - Runs as a launchd agent: `SMAppService.agent(plistName:)` (NOT `.loginItem` — the helper lives in Contents/Helpers), plist embedded at `Contents/Library/LaunchAgents/com.akashsathish.mailsentry.mirror.plist`, `BundleProgram` pointing at the existing helper, mode selected via `MAILSENTRY_MODE=mirror` environment variable. Single-instance via flock on `Gateway/mirror.lock`.
 
+### Private-alias channel (owner decision, 2026-08-24)
+
+- **Default-private attribution.** A message is agent-visible ONLY when positively attributed to the configured main address: the normalized main address appears in `To`, `Cc`, or `Delivered-To`. Everything else — alias-addressed, BCC'd, unattributable — is skipped by the mirror and filtered from gateway reads. Fail closed: ambiguity means private.
+- **Normalization for attribution** reuses the source==destination rules (case, googlemail.com aliasing, Gmail dot-insensitivity) with one deliberate exception: plus-tags are NOT stripped. `user+tag@` is an alias channel by definition, so it never matches the main address.
+- **Config = main address + optional alias list.** Main address defaults to the account address in `GatewayAccount`, user-overridable. The alias list is not required for privacy (default-private already excludes unlisted aliases); it exists for labeling — status UI can show "N messages kept private" per alias — and setup validation (an alias equal to the normalized main address is rejected).
+- **One shared implementation.** A pure `AddressAttribution` function in GatewayCore, used by both MirrorEngine (skip before fetch/sanitize where headers allow, otherwise after header fetch) and gateway ReadTools. `list_messages`/`search_messages` drop non-attributed messages from results; `get_message` on one returns not-found (existence is not leaked). Enforcement lives in the gateway/mirror processes; agents never hold real-inbox credentials.
+- Skipped-by-attribution messages advance the watermark normally (they are deliberately private, not failures) and are counted in `mirror-activity.log` without recording sender/subject.
+
 ## Task order
 
-M0 spec + launchd probe (this doc; probe from the launchd-spawned context — G1 validated the Claude-Desktop launcher, launchd is a different context) → M1 IMAP APPEND/UIDNEXT/INTERNALDATE → M2 MirrorMessageBuilder (+ corpus invariant: every rebuilt message must itself scan clean) → M3 MirrorState/MirrorEngine (two-transport scripted tests) → M4 helper `--mirror` runtime + second credential slot → M5 setup/status UI → M6 hardening + live soak (submission gate together with the phase 2 soak).
+M0 spec + launchd probe (this doc; probe from the launchd-spawned context — G1 validated the Claude-Desktop launcher, launchd is a different context) → M1 IMAP APPEND/UIDNEXT/INTERNALDATE → M2 MirrorMessageBuilder (+ corpus invariant: every rebuilt message must itself scan clean) → M2a `AddressAttribution` in GatewayCore + applied in gateway ReadTools (ships privacy for MCP agents before the mirror exists; fixtures: plus-tag, dot-variant, Delivered-To-only, BCC, list mail) → M3 MirrorState/MirrorEngine incl. attribution skip (two-transport scripted tests) → M4 helper `--mirror` runtime + second credential slot → M5 setup/status UI incl. main address + alias list (+ "kept private" counts) → M6 hardening + live soak (submission gate together with the phase 2 soak).
 
 ## M0 probe findings
 

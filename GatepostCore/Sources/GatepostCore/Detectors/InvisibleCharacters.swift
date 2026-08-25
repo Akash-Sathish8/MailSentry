@@ -11,8 +11,8 @@ import Foundation
 /// Bidi embedding/override controls (U+202A–202E, U+2066–2069) are deliberately
 /// absent: they enable direction-spoofing, a different attack, and firing on
 /// them breaks legitimate RTL mail. Candidate for a separate detector post-v1.
-enum InvisibleCharacters {
-    static func isAlwaysSuspicious(_ scalar: Unicode.Scalar) -> Bool {
+public enum InvisibleCharacters {
+    public static func isAlwaysSuspicious(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x200B, // ZERO WIDTH SPACE
              0x2060, // WORD JOINER
@@ -28,7 +28,7 @@ enum InvisibleCharacters {
         }
     }
 
-    static func isContextual(_ scalar: Unicode.Scalar) -> Bool {
+    public static func isContextual(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x200C, // ZERO WIDTH NON-JOINER
              0x200D, // ZERO WIDTH JOINER
@@ -43,7 +43,7 @@ enum InvisibleCharacters {
         }
     }
 
-    static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
+    public static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
         isAlwaysSuspicious(scalar) || isContextual(scalar)
     }
 
