@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import ServiceManagement
@@ -10,6 +11,7 @@ import GatewayCore
 @Observable
 final class MirrorModel {
     static let agentPlistName = "com.akashsathish.mailsentry.mirror.plist"
+    static let imapdPlistName = "com.akashsathish.mailsentry.imapd.plist"
 
     // Agent-visibility config.
     var mainAddress = ""
@@ -18,8 +20,13 @@ final class MirrorModel {
 
     private(set) var sourceAddress: String?
     private(set) var registration: SMAppService.Status = .notRegistered
+    private(set) var imapdRegistration: SMAppService.Status = .notRegistered
     private(set) var state: MirrorState?
+    private(set) var serverState: LocalServerState?
+    private(set) var localCredentials: LocalIMAPCredentials?
+    private(set) var localPort: UInt16 = Settings.mirrorLocalPortDefault
     var statusMessage: String?
+    var checking = false
 
     private let settings = Settings()
 
@@ -35,12 +42,57 @@ final class MirrorModel {
         registration == .enabled || registration == .requiresApproval
     }
 
+    var requiresApproval: Bool {
+        registration == .requiresApproval || imapdRegistration == .requiresApproval
+    }
+
     func refresh() {
         sourceAddress = CredentialStore.load()?.account.emailAddress
         mainAddress = settings.mirrorMainAddress ?? ""
         aliases = settings.mirrorAliases
         registration = SMAppService.agent(plistName: Self.agentPlistName).status
+        imapdRegistration = SMAppService.agent(plistName: Self.imapdPlistName).status
         state = MirrorStateStore.appGroup()?.load()
+        serverState = LocalServerStateStore.appGroup()?.load()
+        localCredentials = CredentialStore.loadLocalIMAP()
+        localPort = settings.mirrorLocalPort
+    }
+
+    func copyToPasteboard(_ value: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+    }
+
+    /// New random password to the keychain; the running imapd re-reads per
+    /// LOGIN, so it applies to the next connection without a restart.
+    func regenerateLocalPassword() {
+        let credentials = LocalIMAPCredentials.generate()
+        do {
+            try CredentialStore.saveLocalIMAP(credentials)
+            localCredentials = credentials
+            statusMessage = "New password saved. Agents using the old one are refused at their next login."
+        } catch {
+            statusMessage = "Keychain save failed: \(error)"
+        }
+    }
+
+    func testLocal() {
+        checking = true
+        statusMessage = nil
+        Task {
+            defer { checking = false }
+            guard let json = await HelperProcess.check(arguments: ["--check-local"]) else {
+                statusMessage = "Check produced no result. See Console for helper logs."
+                return
+            }
+            if json["configured"] == "false" {
+                statusMessage = "No safe-mailbox credentials yet. Enable mirroring first."
+            } else if json["imap"] == "ok" {
+                statusMessage = "Safe mailbox is serving: \(json["messages"] ?? "0") messages."
+            } else {
+                statusMessage = "Safe mailbox check: \(json["imap"] ?? "unknown")"
+            }
+        }
     }
 
     func saveMainAddress() {
@@ -66,20 +118,37 @@ final class MirrorModel {
         settings.setMirrorAliases(aliases)
     }
 
+    /// Registers or unregisters BOTH agents: the mirror (writer) and imapd
+    /// (server) are one feature to the user. First enable generates the
+    /// agent credentials.
     func setEnabled(_ enable: Bool) {
-        let agent = SMAppService.agent(plistName: Self.agentPlistName)
+        if enable, localCredentials == nil {
+            let credentials = LocalIMAPCredentials.generate()
+            do {
+                try CredentialStore.saveLocalIMAP(credentials)
+                localCredentials = credentials
+            } catch {
+                statusMessage = "Could not create safe-mailbox credentials: \(error)"
+                return
+            }
+        }
+        let mirror = SMAppService.agent(plistName: Self.agentPlistName)
+        let imapd = SMAppService.agent(plistName: Self.imapdPlistName)
         do {
             if enable {
-                try agent.register()
+                try mirror.register()
+                try imapd.register()
             } else {
-                try agent.unregister()
+                try imapd.unregister()
+                try mirror.unregister()
             }
         } catch {
             statusMessage = enable
-                ? "Could not enable mirroring: \(error.localizedDescription)"
-                : "Could not disable mirroring: \(error.localizedDescription)"
+                ? "Could not enable the safe mailbox: \(error.localizedDescription)"
+                : "Could not disable the safe mailbox: \(error.localizedDescription)"
         }
-        registration = agent.status
+        registration = mirror.status
+        imapdRegistration = imapd.status
     }
 
     func openLoginItems() {

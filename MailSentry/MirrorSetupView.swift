@@ -8,6 +8,7 @@ import GatewayCore
 struct MirrorSetupView: View {
     @State private var model = MirrorModel()
     @State private var aliasError: String?
+    @State private var passwordRevealed = false
 
     var body: some View {
         Form {
@@ -24,8 +25,45 @@ struct MirrorSetupView: View {
             }
 
             Section("Safe mailbox") {
-                Text("The safe mailbox lives on this Mac. MailSentry stores sanitized copies of new inbox mail in it and serves them to agents on this Mac; agents never get credentials to your real mailbox, and the copies never leave your Mac. No extra account to create.")
+                Text("The safe mailbox lives on this Mac. MailSentry stores sanitized copies of new inbox mail in it and serves them to agents over a local-only connection; agents never get credentials to your real mailbox, and the copies never leave your Mac. No extra account to create.")
                     .font(.caption).foregroundStyle(.secondary)
+
+                if model.enabled, let credentials = model.localCredentials {
+                    connectionRow("Server", "127.0.0.1")
+                    connectionRow("Port", String(model.localPort))
+                    connectionRow("Username", credentials.username)
+                    HStack {
+                        LabeledContent("Password") {
+                            Text(passwordRevealed ? credentials.password : String(repeating: "•", count: 12))
+                                .font(.body.monospaced())
+                                .textSelection(.enabled)
+                        }
+                        Button {
+                            passwordRevealed.toggle()
+                        } label: {
+                            Image(systemName: passwordRevealed ? "eye.slash" : "eye")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(passwordRevealed ? "Hide password" : "Show password")
+                        copyButton(credentials.password, label: "Copy password")
+                    }
+                    Text("Point any IMAP-speaking agent at these. The connection works only from this Mac, and only while it's on and awake.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Button(model.checking ? "Checking…" : "Check Safe Mailbox") { model.testLocal() }
+                            .disabled(model.checking)
+                        Button("Regenerate Password") { model.regenerateLocalPassword() }
+                    }
+                    if let error = model.serverState?.lastError {
+                        Label {
+                            Text("Safe mailbox server: \(error)").foregroundStyle(.red)
+                        } icon: {
+                            Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
+                        }
+                        .font(.callout)
+                        .accessibilityLabel("Safe mailbox server error: \(error)")
+                    }
+                }
                 if let status = model.statusMessage {
                     Text(status).font(.caption).textSelection(.enabled)
                 }
@@ -75,7 +113,7 @@ struct MirrorSetupView: View {
                     Text("Set up the gateway mail account first — the mirror copies new mail from it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                if model.registration == .requiresApproval {
+                if model.requiresApproval {
                     HStack {
                         Text("Waiting for your approval in System Settings.")
                             .font(.caption).foregroundStyle(.orange)
@@ -127,5 +165,24 @@ struct MirrorSetupView: View {
         }
         .formStyle(.grouped)
         .onAppear { model.refresh() }
+    }
+
+    private func connectionRow(_ label: String, _ value: String) -> some View {
+        HStack {
+            LabeledContent(label) {
+                Text(value).font(.body.monospaced()).textSelection(.enabled)
+            }
+            copyButton(value, label: "Copy \(label.lowercased())")
+        }
+    }
+
+    private func copyButton(_ value: String, label: String) -> some View {
+        Button {
+            model.copyToPasteboard(value)
+        } label: {
+            Image(systemName: "doc.on.doc")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }

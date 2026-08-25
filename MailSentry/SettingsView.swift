@@ -132,9 +132,10 @@ private struct ThreatModelTab: View {
                     "This protection covers only agents configured to use the gateway. An agent holding its own mail credentials reads your mail directly, outside MailSentry's control.",
                 ])
                 group("The safe mailbox", [
-                    "The safe mailbox holds sanitized copies of new inbox mail in a separate account you create at your provider. Agents holding its credentials can never read your real mailbox.",
-                    "Scanning happens on your Mac, but the copies are stored in your own provider account. MailSentry operates no servers and receives nothing.",
-                    "The guarantee is read-isolation from your real account. Safe-mailbox credentials can still send from, delete from, and read everything in that account — approval-gated actions are the gateway's job.",
+                    "The safe mailbox holds sanitized copies of new inbox mail on this Mac and serves them to agents over a local-only connection (127.0.0.1). There is no account to create, and agents holding its credentials can never read your real mailbox.",
+                    "Sanitized copies never leave your Mac. MailSentry operates no servers and receives nothing.",
+                    "The safe mailbox is read-only for agents: they cannot send, delete, or change anything through it. Mailbox actions and sending go through the gateway's approvals.",
+                    "Agents can read the safe mailbox only while this Mac is on and awake.",
                     "Sanitized does not mean trustworthy: hidden-text tricks are removed, but instructions written in visible text pass through.",
                     "Agent visibility is default-private: only mail positively attributed to your main address is mirrored or returned by gateway reads. Agents may see less than your inbox, never more.",
                 ])
@@ -146,7 +147,7 @@ private struct ThreatModelTab: View {
                 ])
                 group("Your data", [
                     "Nothing ever reaches the developer: no analytics, no accounts, no servers, and the Mail extension has no network access at all.",
-                    "The gateway and mirror connect only to your own mail provider, with credentials stored only in your keychain. Safe-mailbox copies live in the account you created at your provider.",
+                    "The gateway and mirror connect only to your own mail provider, with credentials stored only in your keychain. Safe-mailbox copies are stored on this Mac and served only over a connection that never leaves it.",
                     "Only short, sanitized evidence excerpts are stored on this Mac, never full message bodies, and you control how long they are kept.",
                 ])
             }
