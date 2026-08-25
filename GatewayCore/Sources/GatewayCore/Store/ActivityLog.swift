@@ -33,9 +33,9 @@ public actor ActivityLog {
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
-    public init(directory: URL) {
+    public init(directory: URL, fileName: String = "activity.log") {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        self.fileURL = directory.appendingPathComponent("activity.log")
+        self.fileURL = directory.appendingPathComponent(fileName)
         self.encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -44,7 +44,13 @@ public actor ActivityLog {
     }
 
     public static func appGroup() -> ActivityLog? {
-        AppGroup.gatewayDirectory.map(ActivityLog.init(directory:))
+        AppGroup.gatewayDirectory.map { ActivityLog(directory: $0) }
+    }
+
+    /// The mirror runs in its own process; ActivityLog is single-process, so
+    /// the mirror writes its own file rather than sharing the gateway's.
+    public static func mirrorAppGroup() -> ActivityLog? {
+        AppGroup.gatewayDirectory.map { ActivityLog(directory: $0, fileName: "mirror-activity.log") }
     }
 
     public func append(_ entry: ActivityEntry) {

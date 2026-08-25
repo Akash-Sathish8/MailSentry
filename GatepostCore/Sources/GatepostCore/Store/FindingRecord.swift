@@ -9,6 +9,7 @@ public struct FindingRecord: Codable, Equatable, Sendable {
     public enum Source: String, Codable, Sendable {
         case mailExtension = "mail-extension"
         case gateway
+        case mirror
     }
 
     /// Bump when the on-disk shape changes; the app and extension are updated
