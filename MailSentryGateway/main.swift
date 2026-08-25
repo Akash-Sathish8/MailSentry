@@ -41,6 +41,10 @@ func runGateway() async {
 
         let policy = ActionPolicy.fromSettings()
         let identity = SendIdentity(address: account.emailAddress, displayName: account.displayName)
+        // The single fail-open surface for the private-alias channel: read
+        // tools filter only when this is supplied, and here it always is.
+        let attribution = AddressAttribution.fromSettings(
+            defaultMainAddress: account.emailAddress)
         let context = GatewayToolContext(
             client: imap,
             store: FindingStore.appGroup(),
@@ -48,7 +52,8 @@ func runGateway() async {
             queue: ApprovalQueue.appGroup(),
             policy: policy,
             identity: identity,
-            rateLimiter: AppGroup.gatewayDirectory.map(RateLimiter.init(directory:)))
+            rateLimiter: AppGroup.gatewayDirectory.map(RateLimiter.init(directory:)),
+            attribution: attribution)
 
         if let queue = context.queue {
             let executor = ActionExecutor(dependencies: .init(

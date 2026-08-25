@@ -82,4 +82,36 @@ public struct Settings: Sendable {
     public func setGatewaySendPerHour(_ perHour: Int) {
         defaults.set(perHour, forKey: Self.gatewaySendPerHourKey)
     }
+
+    // MARK: - Agent visibility (private-alias channel)
+
+    public static let mirrorMainAddressKey = "mirror.mainAddress"
+    public static let mirrorAliasesKey = "mirror.aliases"
+
+    /// The one address agents may see mail for. nil (unset/empty) falls back
+    /// to the connected account's address at the call site.
+    public var mirrorMainAddress: String? {
+        let value = defaults.string(forKey: Self.mirrorMainAddressKey)?
+            .trimmingCharacters(in: .whitespaces)
+        return value?.isEmpty == false ? value : nil
+    }
+
+    public func setMirrorMainAddress(_ address: String?) {
+        let trimmed = address?.trimmingCharacters(in: .whitespaces)
+        if let trimmed, !trimmed.isEmpty {
+            defaults.set(trimmed, forKey: Self.mirrorMainAddressKey)
+        } else {
+            defaults.removeObject(forKey: Self.mirrorMainAddressKey)
+        }
+    }
+
+    /// Known private aliases — labeling and setup validation only; the
+    /// default-private rule keeps unlisted aliases private too.
+    public var mirrorAliases: [String] {
+        defaults.stringArray(forKey: Self.mirrorAliasesKey) ?? []
+    }
+
+    public func setMirrorAliases(_ aliases: [String]) {
+        defaults.set(aliases, forKey: Self.mirrorAliasesKey)
+    }
 }

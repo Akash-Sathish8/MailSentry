@@ -1,0 +1,9 @@
+# get_message where the uid does not exist: the genuine not-found path that
+# 023's private result must be indistinguishable from.
+S: * OK test server ready
+C: a1 EXAMINE "INBOX"
+S: * 1 EXISTS
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a1 OK [READ-ONLY] EXAMINE completed
+C: a2 UID FETCH 6 (UID RFC822.SIZE)
+S: a2 OK FETCH completed

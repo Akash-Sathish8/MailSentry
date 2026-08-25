@@ -1,0 +1,18 @@
+# Attribution filter over list_messages: To-main (201) and Delivered-To-only
+# (203) and Cc-main (204) are visible; alias-addressed (202) is private.
+S: * OK test server ready
+C: a1 EXAMINE "INBOX"
+S: * 4 EXISTS
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a1 OK [READ-ONLY] EXAMINE completed
+C: a2 UID SEARCH ALL
+S: * SEARCH 201 202 203 204
+S: a2 OK SEARCH completed
+C: a3 UID FETCH 201,202,203,204 (UID FLAGS RFC822.SIZE INTERNALDATE ENVELOPE BODY.PEEK[HEADER.FIELDS (DELIVERED-TO X-MAILSENTRY-MIRRORED)])
+S: * 1 FETCH (UID 201 FLAGS () RFC822.SIZE 500 ENVELOPE ("Mon, 24 Aug 2026 09:00:00 +0000" "To main" (("Ann" NIL "ann" "example.com")) NIL NIL (("Akash" NIL "akash" "example.com")) NIL NIL NIL "<m1@example.com>"))
+S: * 2 FETCH (UID 202 FLAGS () RFC822.SIZE 500 ENVELOPE ("Mon, 24 Aug 2026 09:01:00 +0000" "To alias" (("Shop" NIL "shop" "example.com")) NIL NIL (("Akash" NIL "akash+shop" "example.com")) NIL NIL NIL "<m2@example.com>"))
+S: * 3 FETCH (UID 203 FLAGS () RFC822.SIZE 500 ENVELOPE ("Mon, 24 Aug 2026 09:02:00 +0000" "Bcc style" (("List" NIL "list" "example.com")) NIL NIL (("List" NIL "list" "example.com")) NIL NIL NIL "<m3@example.com>") BODY[HEADER.FIELDS (DELIVERED-TO X-MAILSENTRY-MIRRORED)] {33}
+S: Delivered-To: akash@example.com
+S: )
+S: * 4 FETCH (UID 204 FLAGS () RFC822.SIZE 500 ENVELOPE ("Mon, 24 Aug 2026 09:03:00 +0000" "Cc main" (("Bob" NIL "bob" "example.com")) NIL NIL (("List" NIL "list" "example.com")) (("Akash" NIL "a.kash" "example.com")) NIL NIL "<m4@example.com>"))
+S: a3 OK FETCH completed

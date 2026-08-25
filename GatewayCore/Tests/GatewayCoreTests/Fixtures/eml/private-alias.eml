@@ -1,0 +1,7 @@
+From: shop@example.com
+To: akash+shop@example.com
+Subject: Your order
+Message-ID: <order-77@example.com>
+Content-Type: text/plain; charset=utf-8
+
+Order details with a hidden ​​​​ run inside.

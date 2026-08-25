@@ -1,0 +1,15 @@
+# get_message on alias-addressed mail: the message exists and is fetched,
+# but the result must be byte-identical to the genuine not-found case (024).
+S: * OK test server ready
+C: a1 EXAMINE "INBOX"
+S: * 1 EXISTS
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a1 OK [READ-ONLY] EXAMINE completed
+C: a2 UID FETCH 6 (UID RFC822.SIZE)
+S: * 1 FETCH (UID 6 RFC822.SIZE 206)
+S: a2 OK FETCH completed
+C: a3 UID FETCH 6 (BODY.PEEK[])
+S: * 1 FETCH (UID 6 BODY[] {SIZE}
+S<eml private-alias.eml
+S: )
+S: a3 OK FETCH completed

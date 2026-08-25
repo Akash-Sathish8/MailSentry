@@ -11,11 +11,16 @@ public struct GatewayToolContext: Sendable {
     public var policy: ActionPolicy
     public var identity: SendIdentity?
     public var rateLimiter: RateLimiter?
+    /// Private-alias channel: when set, read tools return only mail
+    /// positively attributed to the main address. nil (tests only) disables
+    /// the filter — production wiring in the helper always supplies one.
+    public var attribution: AddressAttribution?
 
     public init(
         client: IMAPClient, store: FindingStore? = nil, activity: ActivityLog? = nil,
         queue: ApprovalQueue? = nil, policy: ActionPolicy = ActionPolicy(),
-        identity: SendIdentity? = nil, rateLimiter: RateLimiter? = nil
+        identity: SendIdentity? = nil, rateLimiter: RateLimiter? = nil,
+        attribution: AddressAttribution? = nil
     ) {
         self.client = client
         self.store = store
@@ -24,6 +29,15 @@ public struct GatewayToolContext: Sendable {
         self.policy = policy
         self.identity = identity
         self.rateLimiter = rateLimiter
+        self.attribution = attribution
+    }
+
+    /// Applies the private-alias filter to summary lists. Returning fewer
+    /// results than the requested limit is indistinguishable from a smaller
+    /// mailbox — private mail's existence is not leaked.
+    func visible(_ summaries: [MessageSummary]) -> [MessageSummary] {
+        guard let attribution else { return summaries }
+        return summaries.filter { attribution.isAttributed($0) }
     }
 
     func log(tool: String, argsSummary: String, tier: String? = nil, outcome: String, startedAt: Date) async {
@@ -119,7 +133,8 @@ struct ListMessagesTool: MCPTool {
         do {
             let selected = try await context.client.examine(mailbox)
             let uids = try await context.client.uidSearch("ALL").suffix(limit)
-            let summaries = try await context.client.fetchSummaries(uids: Array(uids))
+            let summaries = context.visible(
+                try await context.client.fetchSummaries(uids: Array(uids)))
             await context.log(
                 tool: name, argsSummary: "mailbox=\(mailbox) limit=\(limit)", outcome: "ok",
                 startedAt: started)
@@ -163,7 +178,8 @@ struct SearchMessagesTool: MCPTool {
         do {
             let selected = try await context.client.examine(mailbox)
             let uids = try await context.client.uidSearch("TEXT \"\(escaped)\"").suffix(20)
-            let summaries = try await context.client.fetchSummaries(uids: Array(uids))
+            let summaries = context.visible(
+                try await context.client.fetchSummaries(uids: Array(uids)))
             await context.log(
                 tool: name, argsSummary: "mailbox=\(mailbox)", outcome: "ok", startedAt: started)
             return .json(.object([
@@ -215,6 +231,18 @@ struct GetMessageTool: MCPTool {
 
             let raw = try await context.client.fetchBody(uid: parsedID.uid)
             let (content, verdict, parsed) = MessageSanitizer().sanitize(raw: raw)
+
+            // Private mail is indistinguishable from absent mail: the error
+            // below is constructed through the identical path as the genuine
+            // uid-not-found case, and nothing about the message is persisted.
+            if let attribution = context.attribution,
+               !attribution.isAttributed(headers: parsed.root.headers) {
+                await context.log(
+                    tool: name, argsSummary: "id=\(id)", outcome: "filtered_private",
+                    startedAt: started)
+                let notFound = IMAPError(kind: .notFound, message: "uid \(parsedID.uid) not found")
+                return .error("get_message failed: \(notFound)")
+            }
 
             // Findings surface in the companion app through the same record
             // pipeline the Mail extension uses.

@@ -71,17 +71,22 @@ public struct IMAPEnvelope: Sendable, Equatable {
     public var subject: String?
     public var from: [IMAPAddress]
     public var to: [IMAPAddress]
+    /// Kept for address attribution (the private-alias channel matches
+    /// To/Cc/Delivered-To). Bcc stays dropped — never used for attribution.
+    public var cc: [IMAPAddress]
     public var inReplyTo: String?
     public var messageID: String?
 
     public init(
         date: String? = nil, subject: String? = nil, from: [IMAPAddress] = [],
-        to: [IMAPAddress] = [], inReplyTo: String? = nil, messageID: String? = nil
+        to: [IMAPAddress] = [], cc: [IMAPAddress] = [], inReplyTo: String? = nil,
+        messageID: String? = nil
     ) {
         self.date = date
         self.subject = subject
         self.from = from
         self.to = to
+        self.cc = cc
         self.inReplyTo = inReplyTo
         self.messageID = messageID
     }
@@ -95,16 +100,25 @@ public struct MessageSummary: Sendable, Equatable {
     /// Server arrival timestamp, verbatim; the mirror passes it to APPEND
     /// after validation so copies keep their arrival order.
     public var internalDate: String?
+    /// Raw Delivered-To header values, fetched alongside the envelope — the
+    /// most reliable attribution signal (it names the actual delivery
+    /// address, which To/Cc need not contain).
+    public var deliveredTo: [String]
+    /// The message already carries X-MailSentry-Mirrored — the mirror's loop
+    /// guard, checked before any body fetch.
+    public var hasMirrorHeader: Bool
 
     public init(
         uid: Int, flags: [String] = [], size: Int? = nil, envelope: IMAPEnvelope? = nil,
-        internalDate: String? = nil
+        internalDate: String? = nil, deliveredTo: [String] = [], hasMirrorHeader: Bool = false
     ) {
         self.uid = uid
         self.flags = flags
         self.size = size
         self.envelope = envelope
         self.internalDate = internalDate
+        self.deliveredTo = deliveredTo
+        self.hasMirrorHeader = hasMirrorHeader
     }
 }
 

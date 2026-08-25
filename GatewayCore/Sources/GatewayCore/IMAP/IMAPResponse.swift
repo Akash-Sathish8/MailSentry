@@ -20,6 +20,9 @@ public struct IMAPFetchItem: Sendable, Equatable {
     public var size: Int?
     public var envelope: IMAPEnvelope?
     public var body: Data?
+    /// BODY[HEADER.FIELDS (...)] literal — parsed separately from `body` so a
+    /// summary fetch carrying header fields can't be mistaken for a body.
+    public var headerFields: Data?
     public var internalDate: String?
     public var truncatedBody: Bool = false
 }
@@ -172,6 +175,14 @@ enum IMAPResponseParser {
                 if case .quoted(let value)? = cursor.next() { item.internalDate = value }
             case "ENVELOPE":
                 item.envelope = parseEnvelope(cursor: &cursor)
+            // Order is load-bearing: the generic BODY[ case below would
+            // swallow HEADER.FIELDS sections into `body`.
+            case let fields where fields.uppercased().hasPrefix("BODY[HEADER.FIELDS"):
+                switch cursor.next() {
+                case .literal(let data): item.headerFields = data
+                case .quoted(let text): item.headerFields = Data(text.utf8)
+                default: break
+                }
             case let body where body.uppercased().hasPrefix("BODY["):
                 switch cursor.next() {
                 case .literal(let data): item.body = data
@@ -197,8 +208,8 @@ enum IMAPResponseParser {
         _ = addressList(cursor: &cursor)  // sender
         _ = addressList(cursor: &cursor)  // reply-to
         envelope.to = addressList(cursor: &cursor)
-        _ = addressList(cursor: &cursor)  // cc
-        _ = addressList(cursor: &cursor)  // bcc
+        envelope.cc = addressList(cursor: &cursor)
+        _ = addressList(cursor: &cursor)  // bcc — never used for attribution
         envelope.inReplyTo = nstring(cursor.next())
         envelope.messageID = nstring(cursor.next())
         // Tolerate servers appending extensions before the close.
@@ -248,5 +259,27 @@ enum IMAPResponseParser {
         default:
             return nil
         }
+    }
+}
+
+/// Reads header values out of a BODY[HEADER.FIELDS (...)] literal. Unfolds
+/// continuations and collects every occurrence — Gmail emits multiple
+/// Delivered-To lines on forwarded delivery paths.
+enum HeaderFieldsBlock {
+    static func values(named name: String, in data: Data) -> [String] {
+        let unfolded = String(decoding: data, as: UTF8.self)
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\n ", with: " ")
+            .replacingOccurrences(of: "\n\t", with: " ")
+        var result: [String] = []
+        for line in unfolded.components(separatedBy: "\n") {
+            guard let colon = line.firstIndex(of: ":"),
+                  line[..<colon].trimmingCharacters(in: .whitespaces)
+                      .caseInsensitiveCompare(name) == .orderedSame
+            else { continue }
+            let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            if !value.isEmpty { result.append(value) }
+        }
+        return result
     }
 }
