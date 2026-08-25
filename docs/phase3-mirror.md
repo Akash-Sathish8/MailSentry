@@ -1,6 +1,6 @@
 # Phase 3 — Agent-Safe Mailbox (on-device mirror)
 
-Status: **M1–M3 + M2a code complete, all tests green (119 GatewayCore + 130 GatepostCore), 2026-08-24.** M0 probe verdict still pending (user-present); M4+ gated on it. Ships in the same initial App Store submission as the detector and gateway (owner decision: one complete product; target early-mid Oct).
+Status: **M0 verdict PASS + M1–M3 + M2a complete, 2026-08-25; M4 in progress.** Ships in the same initial App Store submission as the detector and gateway (owner decision: one complete product; target early-mid Oct).
 
 Deviations recorded during M2/M3 (both strengthen or simplify; spec wording above is authoritative otherwise):
 - Preserved headers are stripped of invisible scalars, not just control characters. Detectors scan text leaves only, so a zero-width payload in a preserved Subject would otherwise reach agents undetected. Subjects are RFC 2047-decoded before the strip so encoded words can't smuggle invisibles past it.
@@ -48,7 +48,18 @@ M0 spec + launchd probe (this doc; probe from the launchd-spawned context — G1
 
 ## M0 probe findings
 
-_Pending: register the agent, approve in System Settings, collect results here. Gate: no M4+ until keychain/app group/TLS all pass from the launchd context._
+**Verdict: PASS on all three checks — M4+ unblocked (2026-08-25).** Probe ran from the
+launchd-spawned context (ppid=1, `MAILSENTRY_MODE=mirror`, sandbox container
+`com.akashsathish.mailsentry.gateway`), registered via `SMAppService.agent` and approved
+in System Settings → Login Items:
+
+- `keychain: PASS` — access group reachable (item-not-found, distinct from
+  errSecMissingEntitlement; no account was saved at probe time)
+- `app-group: PASS` — nonce write/read-back in the group container
+- `tls: PASS` — greeting from imap.mail.me.com:993
+
+Probe scaffolding (runMirrorProbe + the DEBUG Settings section) deleted after this
+verdict, same as G1.
 
 ## M6 soak checklist (submission gate, together with the phase 2 G8 soak)
 

@@ -138,89 +138,117 @@ func emitCheck(_ result: [String: String]) {
     FileHandle.standardOutput.write(Data("\n".utf8))
 }
 
-// MARK: - Mirror mode (M0: launchd-context probe; the real loop lands in M4)
+// MARK: - Mirror mode (one cycle per launchd spawn)
 
-// G1 proved keychain/app group/TLS from a Claude-Desktop-spawned process.
-// launchd is a different launch context, so phase 3 re-proves all three
-// before anything builds on it. Probe code is deleted after the verdict,
-// same as G1.
-func runMirrorProbe() async {
-    var lines: [String] = ["MailSentry mirror probe (launchd context)"]
-    let env = ProcessInfo.processInfo.environment
-    lines.append("pid=\(getpid()) ppid=\(getppid()) mode=\(env["MAILSENTRY_MODE"] ?? "<unset>")")
-    lines.append("HOME=\(env["HOME"] ?? "<unset>")")
-    lines.append("sandbox-container-id=\(env["APP_SANDBOX_CONTAINER_ID"] ?? "<unset>")")
-
-    // Keychain: querying the gateway-account slot proves the access group is
-    // reachable even when no item exists yet (item-not-found is a PASS for
-    // the entitlement, distinct from errSecMissingEntitlement).
-    let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: CredentialStore.service,
-        kSecAttrAccessGroup as String: CredentialStore.accessGroup,
-        kSecUseDataProtectionKeychain as String: true,
-        kSecReturnData as String: true,
-        kSecMatchLimit as String: kSecMatchLimitOne,
-    ]
-    var item: CFTypeRef?
-    switch SecItemCopyMatching(query as CFDictionary, &item) {
-    case errSecSuccess:
-        lines.append("keychain: PASS (account item read, \((item as? Data)?.count ?? 0) bytes)")
-    case errSecItemNotFound:
-        lines.append("keychain: PASS (access group reachable; no account saved yet)")
-    case errSecMissingEntitlement:
-        lines.append("keychain: FAIL errSecMissingEntitlement (-34018)")
-    case let status:
-        lines.append("keychain: FAIL OSStatus \(status)")
+/// launchd spawns this every 60 s (StartInterval); one cycle, then exit.
+/// Every handled path exits 0 — StartInterval reruns regardless of status,
+/// and repeated nonzero exits can trip launchd's crashed-service throttling.
+/// The app-visible error channel is `MirrorState.lastError`, not exit codes.
+func runMirror() async {
+    guard let gatewayDir = AppGroup.gatewayDirectory else {
+        diag("mirror: app group container unresolved")
+        exit(0)
+    }
+    // Overlap from a slow previous cycle is normal under StartInterval=60,
+    // not an error worth logging into the activity stream.
+    guard let lock = FileLock(url: gatewayDir.appendingPathComponent("mirror.lock")),
+          lock.tryAcquire() else {
+        diag("mirror: previous cycle still running")
+        exit(0)
+    }
+    // Registered-but-unconfigured is a transient setup state; the app derives
+    // and displays it itself (it can read both keychain slots), and the
+    // helper self-heals at the next interval.
+    guard let source = CredentialStore.load() else {
+        diag("mirror: not configured (no gateway account)")
+        exit(0)
+    }
+    guard let mirror = CredentialStore.loadMirrorDestination() else {
+        diag("mirror: not configured (no safe-mailbox destination)")
+        exit(0)
+    }
+    guard let stateStore = MirrorStateStore.appGroup() else {
+        diag("mirror: state store unavailable")
+        exit(0)
     }
 
-    if let container = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: AppGroup.identifier) {
-        let dir = container.appendingPathComponent("Logs", isDirectory: true)
-        let nonce = UUID().uuidString
-        let url = dir.appendingPathComponent("mirror-probe-nonce.txt")
-        do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try Data(nonce.utf8).write(to: url, options: .atomic)
-            let back = try String(contentsOf: url, encoding: .utf8)
-            try FileManager.default.removeItem(at: url)
-            lines.append(back == nonce ? "app-group: PASS" : "app-group: FAIL (read-back mismatch)")
-        } catch {
-            lines.append("app-group: FAIL \(error)")
-        }
-    } else {
-        lines.append("app-group: FAIL (container unresolved)")
+    // Runtime guard, independent of setup validation (spec rule): a
+    // destination that IS the source would loop mail into itself. Halt
+    // app-visibly; never mirror.
+    if AddressAttribution.canonical(source.account.emailAddress)
+        == AddressAttribution.canonical(mirror.destination.emailAddress) {
+        var state = stateStore.load() ?? MirrorState()
+        state.lastError =
+            "The safe mailbox is the same account as your mail account. Mirroring is stopped."
+        state.lastCycleAt = Date()
+        try? stateStore.save(state)
+        diag("mirror: halted — source == destination")
+        exit(0)
     }
 
+    let sourceAccount = source.account
+    let sourcePassword = source.password
+    let destination = mirror.destination
+    let destinationPassword = mirror.password
+
+    let engine = MirrorEngine(dependencies: .init(
+        sourceSession: {
+            let transport = TLSTransport(host: sourceAccount.imapHost, port: sourceAccount.imapPort)
+            try await transport.start()
+            let client = IMAPClient(transport: transport)
+            try await client.connect()
+            try await client.login(
+                username: sourceAccount.emailAddress, password: sourcePassword)
+            return client
+        },
+        destinationSession: {
+            let transport = TLSTransport(host: destination.imapHost, port: destination.imapPort)
+            try await transport.start()
+            let client = IMAPClient(transport: transport)
+            try await client.connect()
+            try await client.login(
+                username: destination.emailAddress, password: destinationPassword)
+            return client
+        },
+        destinationAddress: destination.emailAddress,
+        state: stateStore,
+        attribution: AddressAttribution.fromSettings(
+            defaultMainAddress: sourceAccount.emailAddress),
+        activity: ActivityLog.mirrorAppGroup(),
+        findings: FindingStore.appGroup()))
+
+    let outcome = await engine.runCycle()
+    diag("mirror: cycle done mirrored=\(outcome.mirrored) private=\(outcome.keptPrivate) "
+        + "skipped=\(outcome.skipped) stubs=\(outcome.stubs)"
+        + (outcome.haltError.map { " halt=\($0)" } ?? ""))
+    lock.release()
+    exit(0)
+}
+
+// MARK: - Mirror connection check (--check-mirror)
+
+/// One-shot destination-slot check, spawned by the Safe Mailbox settings
+/// screen the same way --check serves the Gateway screen.
+func runCheckMirror() async {
+    guard let mirror = CredentialStore.loadMirrorDestination() else {
+        emitCheck(["configured": "false"])
+        return
+    }
+    var result: [String: String] = ["configured": "true"]
     do {
-        let transport = TLSTransport(host: "imap.mail.me.com", port: 993)
-        try await transport.start(timeoutSeconds: 10)
-        if let greeting = try await transport.receive() {
-            let text = String(decoding: greeting.prefix(60), as: UTF8.self)
-            lines.append("tls: PASS (greeting: \(text.trimmingCharacters(in: .whitespacesAndNewlines)))")
-        } else {
-            lines.append("tls: PARTIAL (connected, no greeting)")
-        }
-        await transport.close()
+        let transport = TLSTransport(
+            host: mirror.destination.imapHost, port: mirror.destination.imapPort)
+        try await transport.start()
+        let imap = IMAPClient(transport: transport)
+        try await imap.connect()
+        try await imap.login(
+            username: mirror.destination.emailAddress, password: mirror.password)
+        await imap.logout()
+        result["imap"] = "ok"
     } catch {
-        lines.append("tls: FAIL \(error)")
+        result["imap"] = "error: \(error)"
     }
-
-    let report = lines.joined(separator: "\n")
-    diag(report)
-    if let container = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: AppGroup.identifier) {
-        let logURL = container.appendingPathComponent("Logs/mirror-probe.log")
-        let stamp = ISO8601DateFormatter().string(from: Date())
-        let entry = Data("\(stamp)\n\(report)\n---\n".utf8)
-        if let handle = try? FileHandle(forWritingTo: logURL) {
-            defer { try? handle.close() }
-            _ = try? handle.seekToEnd()
-            try? handle.write(contentsOf: entry)
-        } else {
-            try? entry.write(to: logURL)
-        }
-    }
+    emitCheck(result)
 }
 
 // MARK: - Dispatch
@@ -229,7 +257,9 @@ let mirrorMode = CommandLine.arguments.contains("--mirror")
     || ProcessInfo.processInfo.environment["MAILSENTRY_MODE"] == "mirror"
 
 if mirrorMode {
-    await runMirrorProbe()
+    await runMirror()
+} else if CommandLine.arguments.contains("--check-mirror") {
+    await runCheckMirror()
 } else if CommandLine.arguments.contains("--check") {
     await runCheck()
 } else {

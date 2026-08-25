@@ -23,13 +23,33 @@ public struct GatewayAccount: Codable, Sendable, Equatable {
     }
 }
 
+/// The safe-mailbox destination account. Deliberately NOT a `GatewayAccount`:
+/// the mirror only ever APPENDs over IMAP, so an SMTP shape here would be
+/// dead — and dishonest — data. (Side effect worth having: providers whose
+/// submission the gateway can't speak yet, like iCloud and Outlook, are fully
+/// supported as destinations.)
+public struct MirrorDestination: Codable, Sendable, Equatable {
+    public var emailAddress: String
+    public var imapHost: String
+    public var imapPort: UInt16
+
+    public init(emailAddress: String, imapHost: String, imapPort: UInt16 = 993) {
+        self.emailAddress = emailAddress
+        self.imapHost = imapHost
+        self.imapPort = imapPort
+    }
+}
+
 /// Mailbox credentials live in the shared-access-group data-protection
 /// keychain — never the app group container (spec rule). The app writes
-/// during setup; the helper reads at launch. Not exercised by `swift test`:
-/// keychain access groups need a provisioned, signed process, which is
-/// exactly what probe G1 validates on real hardware.
+/// during setup; the helper reads at launch. Two slots, one service name
+/// each: the gateway (source) account and the safe-mailbox destination.
+/// Not exercised by `swift test`: keychain access groups need a provisioned,
+/// signed process, which is exactly what probes G1 and M0 validated on real
+/// hardware.
 public enum CredentialStore {
     public static let service = "com.akashsathish.mailsentry.gateway-account"
+    public static let mirrorService = "com.akashsathish.mailsentry.mirror-destination"
     public static let accessGroup = "6LUH3937N2.com.akashsathish.mailsentry.shared"
 
     private struct Payload: Codable {
@@ -37,9 +57,53 @@ public enum CredentialStore {
         var password: String
     }
 
+    private struct MirrorPayload: Codable {
+        var destination: MirrorDestination
+        var password: String
+    }
+
+    // MARK: - Gateway (source) slot
+
     public static func save(account: GatewayAccount, password: String) throws {
-        let data = try JSONEncoder().encode(Payload(account: account, password: password))
-        delete()
+        try writeItem(
+            service: service,
+            data: JSONEncoder().encode(Payload(account: account, password: password)))
+    }
+
+    public static func load() -> (account: GatewayAccount, password: String)? {
+        guard let data = readItem(service: service),
+              let payload = try? JSONDecoder().decode(Payload.self, from: data)
+        else { return nil }
+        return (payload.account, payload.password)
+    }
+
+    public static func delete() {
+        deleteItem(service: service)
+    }
+
+    // MARK: - Mirror destination slot
+
+    public static func saveMirrorDestination(_ destination: MirrorDestination, password: String) throws {
+        try writeItem(
+            service: mirrorService,
+            data: JSONEncoder().encode(MirrorPayload(destination: destination, password: password)))
+    }
+
+    public static func loadMirrorDestination() -> (destination: MirrorDestination, password: String)? {
+        guard let data = readItem(service: mirrorService),
+              let payload = try? JSONDecoder().decode(MirrorPayload.self, from: data)
+        else { return nil }
+        return (payload.destination, payload.password)
+    }
+
+    public static func deleteMirrorDestination() {
+        deleteItem(service: mirrorService)
+    }
+
+    // MARK: - Shared keychain plumbing
+
+    private static func writeItem(service: String, data: Data) throws {
+        deleteItem(service: service)
         let attributes: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -53,7 +117,7 @@ public enum CredentialStore {
         }
     }
 
-    public static func load() -> (account: GatewayAccount, password: String)? {
+    private static func readItem(service: String) -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -63,14 +127,11 @@ public enum CredentialStore {
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data,
-              let payload = try? JSONDecoder().decode(Payload.self, from: data)
-        else { return nil }
-        return (payload.account, payload.password)
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
+        return item as? Data
     }
 
-    public static func delete() {
+    private static func deleteItem(service: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

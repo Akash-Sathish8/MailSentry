@@ -1,5 +1,4 @@
 import SwiftUI
-import ServiceManagement
 import GatewayCore
 
 /// Gateway setup: mail account (stored only in the keychain), connection
@@ -112,73 +111,35 @@ struct GatewaySetupView: View {
                     Text("20 per hour").tag(20)
                 }
             }
-            #if DEBUG
-            // M0 probe support, deleted after the launchd verdict is recorded
-            // in docs/phase3-mirror.md.
-            Section("Mirror probe (temporary)") {
-                HStack {
-                    Button("Register") {
-                        do {
-                            try SMAppService.agent(
-                                plistName: "com.akashsathish.mailsentry.mirror.plist").register()
-                            probeStatus = describeProbeStatus()
-                        } catch {
-                            probeStatus = "register failed: \(error)"
-                        }
-                    }
-                    Button("Status") { probeStatus = describeProbeStatus() }
-                    Button("Unregister") {
-                        try? SMAppService.agent(
-                            plistName: "com.akashsathish.mailsentry.mirror.plist").unregister()
-                        probeStatus = describeProbeStatus()
-                    }
-                    Button("Open Login Items") {
-                        SMAppService.openSystemSettingsLoginItems()
-                    }
-                }
-                if let probeStatus {
-                    Text(probeStatus).font(.caption).textSelection(.enabled)
-                }
-            }
-            #endif
         }
         .formStyle(.grouped)
         .onAppear(perform: loadExisting)
     }
 
-    #if DEBUG
-    @State private var probeStatus: String?
-
-    private func describeProbeStatus() -> String {
-        switch SMAppService.agent(plistName: "com.akashsathish.mailsentry.mirror.plist").status {
-        case .notRegistered: return "status: not registered"
-        case .enabled: return "status: enabled (probe ran; check mirror-probe.log)"
-        case .requiresApproval: return "status: requires approval in System Settings, Login Items"
-        case .notFound: return "status: plist not found in the app bundle"
-        @unknown default: return "status: unknown"
-        }
-    }
-    #endif
-
     /// Label above a bordered, left-aligned field: unmistakably a place to type.
+    ///
+    /// The field's title is EMPTY on purpose: in a grouped form, macOS renders
+    /// a TextField's title as a leading row label and shoves the editable box
+    /// trailing with right-aligned text. Passing the placeholder via `prompt`
+    /// with `labelsHidden()` keeps one full-width field that types
+    /// left-to-right from the left edge.
     private func field(
         _ label: String, placeholder: String, text: Binding<String>, secure: Bool = false
     ) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            // Alignment applied directly to each field: the grouped form
-            // style pushes text-field content trailing via the environment,
-            // and typing must start at the left edge like any normal field.
             if secure {
-                SecureField(placeholder, text: text)
+                SecureField("", text: text, prompt: Text(placeholder))
                     .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .autocorrectionDisabled()
                     .accessibilityLabel(label)
             } else {
-                TextField(placeholder, text: text)
+                TextField("", text: text, prompt: Text(placeholder))
                     .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .autocorrectionDisabled()

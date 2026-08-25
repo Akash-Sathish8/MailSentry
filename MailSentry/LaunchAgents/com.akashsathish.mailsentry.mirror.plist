@@ -13,8 +13,12 @@
 	</dict>
 	<key>RunAtLoad</key>
 	<true/>
-	<!-- M0 probe phase: run once, no respawn. M4 flips KeepAlive on for the
-	     long-running mirror loop. -->
+	<!-- One cycle per launch: launchd spawns the helper every 60 s, it runs a
+	     single mirror cycle and exits. Fresh TLS per cycle, crash self-heals
+	     at the next interval, flock guards overlap from slow cycles.
+	     RunAtLoad gives an immediate first cycle when the user enables. -->
+	<key>StartInterval</key>
+	<integer>60</integer>
 	<key>KeepAlive</key>
 	<false/>
 	<key>ProcessType</key>
