@@ -5,3 +5,6 @@ S: * OK [UIDVALIDITY 99] UIDs valid
 S: a1 OK SELECT completed
 C: a2 UID MOVE 5 "Archive"
 S: a2 OK MOVE completed
+C: a3 LOGOUT
+S: * BYE closing
+S: a3 OK LOGOUT completed

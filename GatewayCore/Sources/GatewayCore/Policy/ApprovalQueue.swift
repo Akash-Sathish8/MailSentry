@@ -12,6 +12,8 @@ public struct ApprovalQueue: Sendable {
     public enum QueueError: Error, Equatable {
         case notFound
         case invalidTransition(from: PendingAction.Status, to: PendingAction.Status)
+        /// The approval window closed before the user decided.
+        case expiredBeforeDecision
     }
 
     public let directory: URL
@@ -73,6 +75,12 @@ public struct ApprovalQueue: Sendable {
     // MARK: - App-side transitions
 
     public func approve(id: UUID, at date: Date = Date()) throws {
+        // A click on a stale window must not resurrect an already-expired
+        // request — flip it to expired and tell the caller.
+        if let action = load(id: id), action.status == .pending, action.expiresAt < date {
+            try? transition(id: id, to: .expired, at: date, allowedFrom: [.pending])
+            throw QueueError.expiredBeforeDecision
+        }
         try transition(id: id, to: .approved, at: date, allowedFrom: [.pending])
     }
 
@@ -109,11 +117,45 @@ public struct ApprovalQueue: Sendable {
             }
     }
 
-    /// Terminal records older than the window are deleted.
+    /// Executor-side expiry: an approved action past its window is retired
+    /// instead of executed (fail-safe — never act long after the context that
+    /// justified the approval).
+    public func expireApproved(id: UUID, at date: Date = Date()) throws {
+        try transition(id: id, to: .expired, at: date, allowedFrom: [.approved])
+    }
+
+    // MARK: - Execution claims
+
+    /// `O_EXCL` claim marker: exactly one process across the whole machine
+    /// wins the right to execute an action, and a claim that survives a crash
+    /// blocks any automatic retry (an interrupted send may or may not have
+    /// gone out — duplicate mail is the failure we refuse).
+    public func claimURL(for id: UUID) -> URL {
+        directory.appendingPathComponent("\(id.uuidString).claim")
+    }
+
+    public func claimForExecution(id: UUID) -> Bool {
+        let fd = open(claimURL(for: id).path, O_CREAT | O_EXCL | O_WRONLY, 0o600)
+        guard fd >= 0 else { return false }
+        close(fd)
+        return true
+    }
+
+    /// Age of an existing claim, nil when unclaimed.
+    public func claimAge(id: UUID, now: Date = Date()) -> TimeInterval? {
+        guard let attrs = try? FileManager.default.attributesOfItem(
+            atPath: claimURL(for: id).path),
+            let created = attrs[.creationDate] as? Date
+        else { return nil }
+        return now.timeIntervalSince(created)
+    }
+
+    /// Terminal records older than the window are deleted, claims with them.
     public func prune(olderThanDays days: Int = 7, now: Date = Date()) {
         let cutoff = now.addingTimeInterval(-Double(days) * 86400)
         for action in loadAll() where action.status.isTerminal && action.createdAt < cutoff {
             try? FileManager.default.removeItem(at: fileURL(for: action.id))
+            try? FileManager.default.removeItem(at: claimURL(for: action.id))
         }
     }
 

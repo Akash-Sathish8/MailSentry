@@ -57,13 +57,13 @@ public actor ActivityLog {
         guard var line = try? encoder.encode(entry) else { return }
         line.append(0x0A)
         rotateIfNeeded()
-        if !FileManager.default.fileExists(atPath: fileURL.path) {
-            FileManager.default.createFile(atPath: fileURL.path, contents: nil)
-        }
-        guard let handle = try? FileHandle(forWritingTo: fileURL) else { return }
-        defer { try? handle.close() }
-        _ = try? handle.seekToEnd()
-        try? handle.write(contentsOf: line)
+        // O_APPEND, not seek-then-write: two gateway processes (one per MCP
+        // client) share this file, and only kernel-side append keeps
+        // concurrent lines from landing inside each other.
+        let fd = open(fileURL.path, O_CREAT | O_WRONLY | O_APPEND, 0o644)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        line.withUnsafeBytes { _ = write(fd, $0.baseAddress, $0.count) }
     }
 
     /// Most recent entries, newest first. Corrupt lines are skipped.

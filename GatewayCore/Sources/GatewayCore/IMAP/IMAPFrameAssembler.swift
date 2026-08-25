@@ -26,6 +26,9 @@ public struct RawIMAPResponse: Sendable, Equatable {
 public struct IMAPFrameAssembler: Sendable {
     public static let maxLiteralBytes = 32 * 1024 * 1024
     public static let maxLineBytes = 1024 * 1024
+    /// Segments per logical response — a real response carries a handful; a
+    /// server streaming tiny literal fragments forever must hit a wall.
+    public static let maxSegmentsPerResponse = 10_000
 
     public struct OversizedLineError: Error, Sendable {}
 
@@ -80,6 +83,16 @@ public struct IMAPFrameAssembler: Sendable {
 
             if let (count, stripped) = Self.trailingLiteral(text) {
                 segments.append(stripped)
+                // A server streaming `x {1}` fragments forever must not grow
+                // one logical response without bound — cap the segment count
+                // and fail the session like any other protocol corruption.
+                if segments.count > Self.maxSegmentsPerResponse {
+                    lineBuffer = []
+                    segments = []
+                    literals = []
+                    truncated = false
+                    throw OversizedLineError()
+                }
                 if count == 0 {
                     literals.append(Data())
                 } else {

@@ -219,12 +219,78 @@ private func makeSMTP(_ transcript: String) throws -> (SMTPClient, ScriptedTrans
         try queue.approve(id: action.id, at: epoch)
 
         let executor = ActionExecutor(dependencies: .init(
-            queue: queue, imap: imap, smtpSend: { _, _, _ in Issue.record("no smtp expected") }))
+            queue: queue, imapSession: { imap },
+            smtpSend: { _, _, _ in Issue.record("no smtp expected") }))
         await executor.processApprovedOnce(now: epoch.addingTimeInterval(30))
 
         #expect(queue.load(id: action.id)?.status == .executed)
         let issues = await transport.issues()
         #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func approvedActionPastExpiryIsExpiredNotExecuted() async throws {
+        let queue = ApprovalQueue(directory: tempDirectory())
+        let action = PendingAction(
+            kind: .send(.init(to: ["bob@example.com"], subject: "Old", bodyText: "Body.")),
+            createdAt: epoch, expiresAt: epoch.addingTimeInterval(900))
+        try queue.enqueue(action)
+        try queue.approve(id: action.id, at: epoch)
+
+        // The gateway was offline; by the time it processes the queue the
+        // approval window is long gone. Fail-safe: expire, never execute.
+        let executor = ActionExecutor(dependencies: .init(
+            queue: queue, identity: SendIdentity(address: "akash@example.com"),
+            smtpSend: { _, _, _ in Issue.record("must not send") }))
+        await executor.processApprovedOnce(now: epoch.addingTimeInterval(3600))
+
+        #expect(queue.load(id: action.id)?.status == .expired)
+    }
+
+    @Test func freshClaimByAnotherProcessSkipsExecution() async throws {
+        // Real wall-clock here: claim age comes from the claim file's real
+        // creation date, so the executor's `now` must be on the same clock.
+        let now = Date()
+        let queue = ApprovalQueue(directory: tempDirectory())
+        let action = PendingAction(
+            kind: .send(.init(to: ["bob@example.com"], subject: "Hello", bodyText: "Body.")),
+            createdAt: now, expiresAt: now.addingTimeInterval(900))
+        try queue.enqueue(action)
+        try queue.approve(id: action.id, at: now)
+        // Another gateway process claimed it moments ago and is executing.
+        #expect(queue.claimForExecution(id: action.id))
+
+        let executor = ActionExecutor(dependencies: .init(
+            queue: queue, identity: SendIdentity(address: "akash@example.com"),
+            smtpSend: { _, _, _ in Issue.record("must not double-send") }))
+        await executor.processApprovedOnce(now: now.addingTimeInterval(60))
+
+        // Untouched: still approved, still the other process's to finish.
+        #expect(queue.load(id: action.id)?.status == .approved)
+    }
+
+    @Test func staleClaimMarksInterruptedNotRetried() async throws {
+        // Real wall-clock (see freshClaimByAnotherProcessSkipsExecution).
+        let now = Date()
+        let queue = ApprovalQueue(directory: tempDirectory())
+        let action = PendingAction(
+            kind: .send(.init(to: ["bob@example.com"], subject: "Hello", bodyText: "Body.")),
+            createdAt: now, expiresAt: now.addingTimeInterval(900))
+        try queue.enqueue(action)
+        try queue.approve(id: action.id, at: now)
+        #expect(queue.claimForExecution(id: action.id))
+        // Backdate the claim: the process that took it died mid-execution.
+        try FileManager.default.setAttributes(
+            [.creationDate: now.addingTimeInterval(-3600)],
+            ofItemAtPath: queue.claimURL(for: action.id).path)
+
+        let executor = ActionExecutor(dependencies: .init(
+            queue: queue, identity: SendIdentity(address: "akash@example.com"),
+            smtpSend: { _, _, _ in Issue.record("must not retry an interrupted send") }))
+        await executor.processApprovedOnce(now: now.addingTimeInterval(120))
+
+        let final = queue.load(id: action.id)
+        #expect(final?.status == .failed)
+        #expect(final?.failureReason?.contains("interrupted") == true)
     }
 }
 

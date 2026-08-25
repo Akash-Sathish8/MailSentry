@@ -221,8 +221,10 @@ struct GetMessageTool: MCPTool {
         }
         do {
             let selected = try await context.client.examine(parsedID.mailbox)
-            if parsedID.uidValidity != 0, let current = selected.uidValidity,
-               current != parsedID.uidValidity {
+            // A zero validity means the server reported none at listing
+            // time; if it reports one now the id cannot be trusted either —
+            // hand-crafted `mailbox/0:uid` ids don't skip the check.
+            if let current = selected.uidValidity, current != parsedID.uidValidity {
                 await context.log(
                     tool: name, argsSummary: "id=\(id)", outcome: "stale_id", startedAt: started)
                 return .error(

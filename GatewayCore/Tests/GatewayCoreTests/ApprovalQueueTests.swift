@@ -115,6 +115,43 @@ private func sendAction(createdAt: Date, expiryMinutes: Int = 15) -> PendingActi
             to: queue.directory.appendingPathComponent("garbage.json"))
         #expect(queue.loadAll().count == 1)
     }
+
+    @Test func approveAfterExpiryFlipsToExpiredAndThrows() throws {
+        let queue = tempQueue()
+        let action = sendAction(createdAt: epoch, expiryMinutes: 15)
+        try queue.enqueue(action)
+
+        // A click on a window that outlived its expiry must not resurrect
+        // the action.
+        #expect(throws: ApprovalQueue.QueueError.expiredBeforeDecision) {
+            try queue.approve(id: action.id, at: epoch.addingTimeInterval(16 * 60))
+        }
+        #expect(queue.load(id: action.id)?.status == .expired)
+    }
+
+    @Test func executionClaimIsExclusiveAcrossInstances() throws {
+        let queue = tempQueue()
+        let sameDirectory = ApprovalQueue(directory: queue.directory)
+        let action = sendAction(createdAt: epoch)
+        try queue.enqueue(action)
+
+        #expect(queue.claimForExecution(id: action.id))
+        // A second gateway process (same directory) loses the claim race.
+        #expect(!sameDirectory.claimForExecution(id: action.id))
+        #expect(queue.claimAge(id: action.id, now: Date()) != nil)
+    }
+
+    @Test func pruneRemovesClaimWithAction() throws {
+        let queue = tempQueue()
+        let action = sendAction(createdAt: epoch)
+        try queue.enqueue(action)
+        try queue.deny(id: action.id, at: epoch)
+        #expect(queue.claimForExecution(id: action.id))
+
+        queue.prune(olderThanDays: 7, now: epoch.addingTimeInterval(8 * 86400))
+        #expect(queue.load(id: action.id) == nil)
+        #expect(queue.claimAge(id: action.id, now: epoch) == nil)
+    }
 }
 
 @Suite struct ActionToolTests {

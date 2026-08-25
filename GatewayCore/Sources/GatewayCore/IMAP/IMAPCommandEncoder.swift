@@ -32,9 +32,19 @@ enum IMAPCommandEncoder {
         return "\"\(escaped)\""
     }
 
-    /// Search criteria are constrained to one line for the same reason.
+    /// Search criteria are constrained to one printable-ASCII line: control
+    /// characters and 8-bit text would need literal syntax this client never
+    /// emits inside SEARCH (strict servers answer BAD to raw 8-bit), and a
+    /// trailing `{N}` marker would leave the server waiting for literal bytes
+    /// that never come — desyncing the session — so that shape is removed.
     static func sanitizedCriteria(_ criteria: String) -> String {
-        criteria.components(separatedBy: .newlines).joined(separator: " ")
+        var cleaned = String(String.UnicodeScalarView(
+            criteria.components(separatedBy: .newlines).joined(separator: " ")
+                .unicodeScalars.filter { $0.value >= 0x20 && $0.value < 0x7F }))
+        while let marker = cleaned.range(of: #"\{\d+\+?\}\s*$"#, options: .regularExpression) {
+            cleaned.removeSubrange(marker)
+        }
+        return cleaned
     }
 
     /// APPEND rides the same continuation machinery as LOGIN: chunk 1 ends
