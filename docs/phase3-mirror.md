@@ -1,6 +1,10 @@
 # Phase 3 — Agent-Safe Mailbox (on-device mirror)
 
-Status: **M0 in progress**, 2026-08-24. Ships in the same initial App Store submission as the detector and gateway (owner decision: one complete product; target early-mid Oct).
+Status: **M1–M3 + M2a code complete, all tests green (119 GatewayCore + 130 GatepostCore), 2026-08-24.** M0 probe verdict still pending (user-present); M4+ gated on it. Ships in the same initial App Store submission as the detector and gateway (owner decision: one complete product; target early-mid Oct).
+
+Deviations recorded during M2/M3 (both strengthen or simplify; spec wording above is authoritative otherwise):
+- Preserved headers are stripped of invisible scalars, not just control characters. Detectors scan text leaves only, so a zero-width payload in a preserved Subject would otherwise reach agents undetected. Subjects are RFC 2047-decoded before the strip so encoded words can't smuggle invisibles past it.
+- M4 process shape will be launchd `StartInterval=60` + `KeepAlive=false` with one cycle per launch and exit, not a long-running 60 s loop (supersedes the plist comment). Matches fresh-TLS-per-cycle, no sleep management, crash self-heals at the next interval; the flock still guards overlap from slow cycles.
 
 ## What it is
 
