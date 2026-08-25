@@ -31,25 +31,25 @@ struct GatewaySetupView: View {
                 Text("Enter the account AI agents will reach through the gateway. Use an app-specific password from your provider, never your main password.")
                     .font(.caption).foregroundStyle(.secondary)
 
-                field("Email address", placeholder: "you@example.com", text: $email)
+                LabeledFormField(label: "Email address", placeholder: "you@example.com", text: $email)
                     .onChange(of: email) { _, newValue in applyPreset(for: newValue) }
                 if let appPasswordHint {
                     Text("Get an app password: \(appPasswordHint)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                field("App-specific password", placeholder: "xxxx-xxxx-xxxx-xxxx", text: $password, secure: true)
-                field("Display name (optional)", placeholder: "Shown on mail agents send", text: $displayName)
+                LabeledFormField(label: "App-specific password", placeholder: "xxxx-xxxx-xxxx-xxxx", text: $password, secure: true)
+                LabeledFormField(label: "Display name (optional)", placeholder: "Shown on mail agents send", text: $displayName)
 
                 DisclosureGroup("Server settings", isExpanded: $serversExpanded) {
                     Text("Filled in automatically for common providers.")
                         .font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 12) {
-                        field("IMAP server", placeholder: "imap.example.com", text: $imapHost)
-                        field("Port", placeholder: "993", text: $imapPort).frame(width: 80)
+                        LabeledFormField(label: "IMAP server", placeholder: "imap.example.com", text: $imapHost)
+                        LabeledFormField(label: "Port", placeholder: "993", text: $imapPort).frame(width: 80)
                     }
                     HStack(spacing: 12) {
-                        field("SMTP server", placeholder: "smtp.example.com", text: $smtpHost)
-                        field("Port", placeholder: "465", text: $smtpPort).frame(width: 80)
+                        LabeledFormField(label: "SMTP server", placeholder: "smtp.example.com", text: $smtpHost)
+                        LabeledFormField(label: "Port", placeholder: "465", text: $smtpPort).frame(width: 80)
                     }
                 }
                 if !sendSupported {
@@ -114,39 +114,6 @@ struct GatewaySetupView: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: loadExisting)
-    }
-
-    /// Label above a bordered, left-aligned field: unmistakably a place to type.
-    ///
-    /// The field's title is EMPTY on purpose: in a grouped form, macOS renders
-    /// a TextField's title as a leading row label and shoves the editable box
-    /// trailing with right-aligned text. Passing the placeholder via `prompt`
-    /// with `labelsHidden()` keeps one full-width field that types
-    /// left-to-right from the left edge.
-    private func field(
-        _ label: String, placeholder: String, text: Binding<String>, secure: Bool = false
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            if secure {
-                SecureField("", text: text, prompt: Text(placeholder))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(label)
-            } else {
-                TextField("", text: text, prompt: Text(placeholder))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(label)
-            }
-        }
-        .padding(.vertical, 2)
     }
 
     private var canSave: Bool {
@@ -222,47 +189,18 @@ struct GatewaySetupView: View {
     private func runCheck() {
         checking = true
         statusMessage = nil
-        let url = URL(fileURLWithPath: helperPath)
         Task {
-            let outcome = await Self.performCheck(helper: url)
-            statusMessage = outcome
-            checking = false
-        }
-    }
-
-    /// Spawns the helper's one-shot check; the helper owns the sockets.
-    private static func performCheck(helper: URL) async -> String {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let process = Process()
-                process.executableURL = helper
-                process.arguments = ["--check"]
-                let stdout = Pipe()
-                process.standardOutput = stdout
-                // Discard stderr instead of piping it: an unread pipe fills
-                // and deadlocks a chatty child. Read stdout to EOF before
-                // waiting for exit for the same reason.
-                process.standardError = FileHandle.nullDevice
-                do {
-                    try process.run()
-                    let data = stdout.fileHandleForReading.readDataToEndOfFile()
-                    process.waitUntilExit()
-                    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: String]
-                    else {
-                        continuation.resume(returning: "Check produced no result. See Console for helper logs.")
-                        return
-                    }
-                    if json["configured"] == "false" {
-                        continuation.resume(returning: "No saved account found by the helper.")
-                    } else {
-                        let imap = json["imap"] ?? "unknown"
-                        let smtp = json["smtp"] ?? "unknown"
-                        continuation.resume(returning: "IMAP: \(imap)   SMTP: \(smtp)")
-                    }
-                } catch {
-                    continuation.resume(returning: "Could not launch the gateway helper: \(error.localizedDescription)")
-                }
+            guard let json = await HelperProcess.check(arguments: ["--check"]) else {
+                statusMessage = "Check produced no result. See Console for helper logs."
+                checking = false
+                return
             }
+            if json["configured"] == "false" {
+                statusMessage = "No saved account found by the helper."
+            } else {
+                statusMessage = "IMAP: \(json["imap"] ?? "unknown")   SMTP: \(json["smtp"] ?? "unknown")"
+            }
+            checking = false
         }
     }
 }

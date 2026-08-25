@@ -2,20 +2,37 @@ import SwiftUI
 import GatewayCore
 import Observation
 
-/// Tail of the gateway activity log: every tool call an agent made, envelope
-/// detail only. Polled on appear/refresh — the log is append-only JSONL and
-/// cheap to re-read.
+/// Tail of the gateway or mirror activity log: every tool call an agent made
+/// (or mirror cycle event), envelope detail only. Polled on appear/refresh —
+/// the logs are append-only JSONL and cheap to re-read.
 @Observable
 final class ActivityModel {
-    private(set) var entries: [ActivityEntry] = []
-    private let log: ActivityLog?
+    enum Source: String, CaseIterable, Identifiable {
+        case gateway = "Gateway"
+        case mirror = "Mirror"
+        var id: String { rawValue }
+    }
 
-    init(log: ActivityLog? = ActivityLog.appGroup()) {
-        self.log = log
+    private(set) var entries: [ActivityEntry] = []
+    var source: Source = .gateway {
+        didSet { reload() }
+    }
+    private let gatewayLog: ActivityLog?
+    private let mirrorLog: ActivityLog?
+
+    init(
+        log: ActivityLog? = ActivityLog.appGroup(),
+        mirrorLog: ActivityLog? = ActivityLog.mirrorAppGroup()
+    ) {
+        self.gatewayLog = log
+        self.mirrorLog = mirrorLog
     }
 
     func reload() {
-        guard let log else { return }
+        guard let log = source == .gateway ? gatewayLog : mirrorLog else {
+            entries = []
+            return
+        }
         Task { @MainActor in
             entries = await log.tail()
         }
@@ -29,10 +46,12 @@ struct ActivityView: View {
         Group {
             if model.entries.isEmpty {
                 ContentUnavailableView(
-                    "No gateway activity",
+                    model.source == .gateway ? "No gateway activity" : "No mirror activity",
                     systemImage: "list.bullet.rectangle",
                     description: Text(
-                        "Tool calls made by AI agents connected through the gateway will appear here."))
+                        model.source == .gateway
+                            ? "Tool calls made by AI agents connected through the gateway will appear here."
+                            : "Mirror cycles — messages copied, kept private, or stubbed — will appear here once the safe mailbox is enabled."))
             } else {
                 Table(model.entries) {
                     TableColumn("Time") { entry in
@@ -60,6 +79,13 @@ struct ActivityView: View {
         }
         .navigationTitle("Agent Activity")
         .toolbar {
+            Picker("Log", selection: $model.source) {
+                ForEach(ActivityModel.Source.allCases) { source in
+                    Text(source.rawValue).tag(source)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityLabel("Activity log source")
             Button {
                 model.reload()
             } label: {

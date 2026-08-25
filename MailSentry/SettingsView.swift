@@ -12,6 +12,8 @@ struct SettingsView: View {
                 .tabItem { Label("Detectors", systemImage: "shield.lefthalf.filled") }
             GatewaySettingsTab(model: model)
                 .tabItem { Label("Gateway", systemImage: "point.3.connected.trianglepath.dotted") }
+            MirrorSetupView()
+                .tabItem { Label("Safe Mailbox", systemImage: "tray.and.arrow.down") }
             ThreatModelTab()
                 .tabItem { Label("Threat Model", systemImage: "text.book.closed") }
         }
@@ -129,6 +131,13 @@ private struct ThreatModelTab: View {
                     "Outgoing mail an agent asks to send is scanned too: hidden payloads are denied automatically, and sends are rate-limited even with approval.",
                     "This protection covers only agents configured to use the gateway. An agent holding its own mail credentials reads your mail directly, outside MailSentry's control.",
                 ])
+                group("The safe mailbox", [
+                    "The safe mailbox holds sanitized copies of new inbox mail in a separate account you create at your provider. Agents holding its credentials can never read your real mailbox.",
+                    "Scanning happens on your Mac, but the copies are stored in your own provider account. MailSentry operates no servers and receives nothing.",
+                    "The guarantee is read-isolation from your real account. Safe-mailbox credentials can still send from, delete from, and read everything in that account — approval-gated actions are the gateway's job.",
+                    "Sanitized does not mean trustworthy: hidden-text tricks are removed, but instructions written in visible text pass through.",
+                    "Agent visibility is default-private: only mail positively attributed to your main address is mirrored or returned by gateway reads. Agents may see less than your inbox, never more.",
+                ])
                 group("What it does not do", [
                     "The Mail extension is not a firewall. Assistants that sync mail over IMAP or an API with their own credentials are not intercepted; only agents routed through the gateway are.",
                     "It does not scan your existing inbox; Mail exposes no way to enumerate old messages.",
@@ -136,8 +145,9 @@ private struct ThreatModelTab: View {
                     "Quarantine is best-effort: moving a message to Junk does not block anything from reading it.",
                 ])
                 group("Your data", [
-                    "Nothing leaves your device. There is no analytics and the extension has no network access.",
-                    "Only short, sanitized evidence excerpts are stored, never full message bodies, and you control how long they are kept.",
+                    "Nothing ever reaches the developer: no analytics, no accounts, no servers, and the Mail extension has no network access at all.",
+                    "The gateway and mirror connect only to your own mail provider, with credentials stored only in your keychain. Safe-mailbox copies live in the account you created at your provider.",
+                    "Only short, sanitized evidence excerpts are stored on this Mac, never full message bodies, and you control how long they are kept.",
                 ])
             }
             .padding(24)
