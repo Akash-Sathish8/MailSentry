@@ -141,6 +141,13 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 > To test the gateway/Safe Mailbox (optional): Settings → Gateway, enter an IMAP account
 > and app password. A demo account is provided below.
 >
+> About the helper's com.apple.security.network.server entitlement: the Safe Mailbox
+> feature serves sanitized mail copies to the user's local AI tools over a
+> loopback-only IMAP endpoint (bound to 127.0.0.1, loopback interface required,
+> login with app-generated credentials). It is off by default, enabled only by the
+> user in Settings, and accepts no inbound network connections from other machines.
+> Nothing is transmitted to the developer; the app has no analytics.
+>
 > Demo account for review: **[OWNER — create a throwaway IMAP account + app password
 > before submission and paste credentials here]**
 > Demo video: **[OWNER — optional but recommended; record the test-message flow]**

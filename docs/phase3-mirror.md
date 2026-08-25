@@ -1,6 +1,6 @@
 # Phase 3 — Agent-Safe Mailbox (on-device mirror)
 
-Status: **M0–M5 complete; owner decision 2026-08-25 supersedes separate-account mode — the safe mailbox is now LOCAL (M7, in progress): sanitized copies stored on this Mac, served to agents over a localhost-only IMAP server with app-generated credentials. External-destination code removed in M7b; git history preserves it. Full M7 spec lands with M7g.**
+Status: **M7 code complete, 2026-08-25** (M7a–M7g: local safe mailbox replacing the external account — owner decision 2026-08-25 supersedes separate-account mode; external-destination code removed, git history preserves it). Next: live smoke (enable in Settings, agent read via imaplib), then the compressed soak below, then submission packaging. One product — detector + gateway + safe mailbox — in one submission (~Sep 5–8 target).
 
 Deviations recorded during M2/M3 (both strengthen or simplify; spec wording above is authoritative otherwise):
 - Preserved headers are stripped of invisible scalars, not just control characters. Detectors scan text leaves only, so a zero-width payload in a preserved Subject would otherwise reach agents undetected. Subjects are RFC 2047-decoded before the strip so encoded words can't smuggle invisibles past it.
@@ -8,22 +8,47 @@ Deviations recorded during M2/M3 (both strengthen or simplify; spec wording abov
 
 ## What it is
 
-MailSentry continuously mirrors NEW inbox mail into a separate, low-privilege mail account (the "safe mailbox") the user creates at any provider. Per message: fetch read-only (BODY.PEEK) → sanitize (MessageSanitizer/VisibleText) → rebuild as clean text/plain RFC 5322 → IMAP APPEND into the safe account. Agents get credentials ONLY to the safe account: any agent, any client, physically cannot read raw mail. No servers.
+MailSentry continuously mirrors NEW inbox mail into a **local safe mailbox on this Mac**. Per message: fetch read-only (BODY.PEEK) → sanitize (MessageSanitizer/VisibleText) → rebuild as clean text/plain RFC 5322 → append into `Gateway/SafeMailbox/` in the app group. A localhost-only IMAP server (the helper's imapd mode, 127.0.0.1:1143, app-generated credentials — the Proton Mail Bridge pattern) serves the store read-only. Agents get those credentials ONLY: any agent, any IMAP client, physically cannot read raw mail — and cannot change or send anything through the safe mailbox either. No account to create, no servers, and sanitized copies never leave the Mac.
+
+### Local safe mailbox architecture (M7)
+
+```
+mirror agent (launchd, 60 s one-shot)          imapd agent (launchd, KeepAlive)
+  source IMAP → sanitize → LocalMailStore ──→    serves Gateway/SafeMailbox/ read-only
+                (append under flock)              on 127.0.0.1:1143, LOGIN required
+```
+
+Cross-process concurrency contract (mirror writes while imapd reads, separate processes):
+- Single writer (the mirror, flock on `SafeMailbox/store.lock`); readers hold nothing.
+- `messages/<uid>.eml` files are immutable once published; UIDs are monotonic and never reused.
+- `index.json` is rewritten whole via atomic rename — a reader sees the old index or the new one, never a torn one. eml is written before the index that references it; a crash between leaves an invisible orphan, overwritten on the retried append.
+- imapd re-reads the index per SELECT/EXAMINE/STATUS and holds that snapshot for the session. Pruning (500 messages / 90 days) publishes the shrunken index before deleting files; a stale snapshot FETCHing a pruned UID legally gets an empty response.
+- Corrupt/missing index rebuilds EMPTY with a strictly increasing UIDVALIDITY (sidecar survives corruption), so clients discard stale UIDs instead of misreading them.
+
+Credentials: username `agent` + a 160-bit base32 password generated on first enable, stored in the keychain's third slot, shown in Settings with copy buttons. The imapd LOGIN check re-reads the keychain per attempt (constant-time compare), so Regenerate Password applies at the next login without a restart. Client literals are capped at 64 KB; the listener binds 127.0.0.1 AND requires the loopback interface, caps connections at 32, and reaps sessions idle 15 min. Port conflicts retry in-process with 30 s backoff (never a nonzero exit under KeepAlive) and surface via `Gateway/imapd-state.json`.
+
+M7d probe verdict (M0/G1 convention, scaffolding deleted): **PASS 2026-08-25** — the signed sandboxed helper binds 127.0.0.1:1143 with `com.apple.security.network.server`; python imaplib completes greeting, wrong-password refusal, LOGIN/SELECT/SEARCH/STATUS against the real store.
 
 Complements phase 2: gateway = sanitized read + approval-gated actions for MCP agents; mirror = sanitized read for everything else.
 
 The mirror is also the privacy boundary. Give out an alias (Gmail `+tag`, iCloud alias, Hide My Email, custom domain) instead of your main address: that mail still lands in your real inbox as normal, but it is never mirrored and never returned by gateway read tools — agents can't see it. MailSentry doesn't create or manage aliases; it only decides what agents see.
 
-**Precision rules:**
-- Never claim "entirely on-device" unqualified: scanning happens on the Mac, but sanitized copies are stored in the user's own provider account. MailSentry operates no servers and receives nothing.
-- The guarantee is read-isolation from the real account. Safe-account credentials can still send from, delete from, and read everything in THAT account; action-safety is the gateway's job, and the threat-model page says so.
+**Precision rules (updated for M7):**
+- The mirror's copies never leave the Mac — with M7 this claim is truthful and used in-app. The gateway's claims stay qualified as before (it still connects to the provider, and approved sends leave the machine by definition).
+- The guarantee is read-isolation from the real account, and (new with M7) the safe mailbox itself is read-only for agents: no send, delete, or flag changes through it. Action-safety remains the gateway's job.
 - Sanitized does not mean trustworthy: only hidden-text vectors are removed; instructions in visible text pass through.
-- Honest limits, stated in-app: Mac must be on, logged in, awake; up to 60 s lag; new mail only, INBOX only; no read/delete sync in either direction; attachments, HTML formatting, and link destinations are removed.
+- Honest limits, stated in-app: Mac must be on, logged in, awake — both for mirroring AND for agents to read the safe mailbox; up to 60 s lag; new mail only, INBOX only; no read/delete sync in either direction; attachments, HTML formatting, and link destinations are removed; the safe mailbox retains at most 500 messages / 90 days.
 - Attribution is header-based and fails closed: the agent may see less than your inbox, never more. Mail without positive attribution to the main address (BCC'd mail, some mailing-list mail on providers that add no `Delivered-To`) stays private. State this in-app; never claim the agent sees "everything except aliases."
 
-## Decisions (locked at design review, 2026-08-24)
+## Decisions (locked at design review 2026-08-24; amended 2026-08-25)
 
-- **Separate-account mode only.** Setup refuses source == destination (normalized: case, gmail.com/googlemail.com aliasing, Gmail dot-insensitivity). Runtime loop guard independent of config: skip any source message bearing `X-MailSentry-Mirrored`, plus a persisted LRU of recently mirrored Message-IDs.
+> **Amendment 2026-08-25:** separate-account mode is superseded by the local
+> safe mailbox above. Items below referencing the external destination now
+> apply to `LocalMailStore` (watermark, crash dedup, UIDVALIDITY notice,
+> batch caps) or are void by construction (source==destination refusal —
+> there is no destination account; APPEND flags — the local store has none).
+
+- ~~**Separate-account mode only.**~~ Superseded (see amendment). The runtime loop guard survives unchanged: skip any source message bearing `X-MailSentry-Mirrored`, plus a persisted LRU of recently mirrored Message-IDs.
 - **Preserve** Message-ID, In-Reply-To, the full References chain, and raw Subject/From/To/Cc/Date (unfolded, control-stripped; headers are data). Agent replies thread correctly in the real world; crash-recovery dedup keys on Message-ID (the only header Gmail's IMAP SEARCH honors). Added headers: `X-MailSentry-Verdict` (clean|suspect|flagged), `X-MailSentry-Mirrored`, `X-MailSentry-Sanitized` (+ one-line visible banner when content was removed). Fallback ID when the source has none: `<mailsentry-mirror-{uidvalidity}-{uid}@mirror.invalid>`.
 - Attachments dropped with a visible stub; oversize (>15 MB fetch gate) and not-analyzable messages become honest stub messages. Fail closed; never silently skip a message.
 - APPEND with **no flags** (copies arrive unread). INTERNALDATE passed through only when it matches a strict RFC 3501 date-time shape (validate-or-omit; server data is never interpolated into a command unchecked). Built copies capped at 1 MB.
@@ -61,17 +86,21 @@ in System Settings → Login Items:
 Probe scaffolding (runMirrorProbe + the DEBUG Settings section) deleted after this
 verdict, same as G1.
 
-## M6 soak checklist (submission gate, together with the phase 2 G8 soak)
+## M6/M7 soak checklist (submission gate, together with the phase 2 G8 soak)
 
-Multi-day, real accounts, mirror enabled, results recorded here before submission. Watch
-`mirror-activity.log` via the app's Activity tab (Mirror log).
+Real source account, mirror + imapd enabled, an agent-side imaplib session in play,
+results recorded here before submission. Watch `mirror-activity.log` via the app's
+Activity tab (Mirror log); safe-mailbox reads via python imaplib against 127.0.0.1.
 
-- [ ] Normal flow: inbound mail to the main address appears sanitized in the safe mailbox ≤60 s; threading headers preserved (reply from an agent to a mirrored message threads correctly in the real mailbox).
+- [ ] Normal flow: inbound mail to the main address appears sanitized in the safe mailbox ≤60 s (verified over IMAP from an agent-side session); threading headers preserved (reply from an agent to a mirrored message threads correctly in the real mailbox).
 - [ ] Privacy: mail to a plus-alias and a BCC'd message never appear in the safe mailbox; kept-private counts increment; nothing about them (sender/subject) in the activity log.
 - [ ] Oversize: a >15 MB message arrives as an honest stub, watermark advances.
-- [ ] Sleep/wake: close the lid mid-hour; cycles resume after wake with no gap and no duplicate beyond the designed duplicate-not-gap window.
-- [ ] Network drop mid-cycle: disconnect Wi-Fi during a cycle; halt or clean retry, `lastError` (if any) surfaces in Settings + main-window banner, clears on the next good cycle.
-- [ ] Crash recovery: `kill -9` the helper between journal write and APPEND (or simulate via a long cycle); next cycle dedups against the destination — duplicate-not-gap holds.
+- [ ] Write-while-read: an imaplib session stays open across a mirror cycle that appends; the old snapshot stays consistent, re-EXAMINE shows the new mail.
+- [ ] Sleep/wake: close the lid mid-hour; cycles resume after wake with no gap and no duplicate beyond the designed duplicate-not-gap window; an open agent session survives wake or reconnects cleanly (watch for App Nap starving the listener).
+- [ ] Network drop mid-cycle: disconnect Wi-Fi during a cycle; halt or clean retry, `lastError` (if any) surfaces in Settings + main-window banner, clears on the next good cycle. The safe mailbox stays readable throughout — it needs no network.
+- [ ] Crash recovery: `kill -9` the mirror helper between journal write and append; next cycle dedups against the store — duplicate-not-gap holds.
 - [ ] Overlap guard: a slow cycle plus the 60 s interval never produces two concurrent cycles (flock; check the activity log for interleaved cycles).
-- [ ] Misconfiguration: point destination at the source account via keychain edit → mirroring halts with the app-visible error; fixing config clears it.
+- [ ] Port conflict: occupy 1143 with another process before imapd starts → error surfaces in Settings via imapd-state.json; imapd recovers within ~30 s of the port freeing.
+- [ ] Password rotation: Regenerate Password → the old password is refused at the next login, the new one accepted, no imapd restart.
+- [ ] Login Items disable: turning MailSentry off in System Settings stops both agents; the app shows the state instead of pretending all is well.
 - [ ] Provider throttling: a burst of 60+ new messages drains in batches of ≤50/cycle with no halt.
