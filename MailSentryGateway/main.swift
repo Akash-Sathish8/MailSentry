@@ -198,13 +198,83 @@ func runMirror() async {
     exit(0)
 }
 
+// MARK: - Local safe-mailbox IMAP server (imapd mode)
+
+/// Long-running launchd agent (KeepAlive): serves the local safe mailbox to
+/// agents on 127.0.0.1. A port conflict must NOT exit nonzero — KeepAlive
+/// would trip launchd's crashed-service throttling — so binding retries
+/// in-process with backoff, and the error is app-visible via imapd-state.json.
+func runIMAPD() async {
+    guard let gatewayDir = AppGroup.gatewayDirectory,
+          let mailStore = LocalMailStore.appGroup(),
+          let stateStore = LocalServerStateStore.appGroup() else {
+        diag("imapd: app group unavailable")
+        exit(0)
+    }
+    guard let lock = FileLock(url: gatewayDir.appendingPathComponent("imapd.lock")),
+          lock.tryAcquire() else {
+        diag("imapd: another instance is running")
+        exit(0)
+    }
+
+    let port: UInt16 = 1143
+    let listener = TCPServerListener(
+        configuration: .init(port: port),
+        onConnection: { transport in
+            Task {
+                let session = IMAPServerSession(
+                    transport: transport, store: mailStore,
+                    verifyCredentials: { username, password in
+                        // Re-read per attempt: password rotation applies
+                        // without an imapd restart.
+                        guard let saved = CredentialStore.loadLocalIMAP() else { return false }
+                        return CredentialStore.constantTimeEquals(saved.username, username)
+                            && CredentialStore.constantTimeEquals(saved.password, password)
+                    })
+                await session.run()
+            }
+        })
+
+    signal(SIGTERM, SIG_IGN)
+    let sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
+    sigterm.setEventHandler {
+        listener.stop()
+        exit(0)
+    }
+    sigterm.resume()
+
+    while true {
+        do {
+            try await listener.start()
+            try? stateStore.save(LocalServerState(
+                port: Int(port), startedAt: Date(),
+                pid: Int(ProcessInfo.processInfo.processIdentifier)))
+            diag("imapd: listening on 127.0.0.1:\(port)")
+            break
+        } catch {
+            try? stateStore.save(LocalServerState(port: Int(port), lastError: "\(error)"))
+            diag("imapd: bind failed (\(error)); retrying in 30s")
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+        }
+    }
+
+    // Park; accepted connections run in their own tasks until SIGTERM.
+    while true {
+        try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+    }
+}
+
 // MARK: - Dispatch
 
 let mirrorMode = CommandLine.arguments.contains("--mirror")
     || ProcessInfo.processInfo.environment["MAILSENTRY_MODE"] == "mirror"
+let imapdMode = CommandLine.arguments.contains("--imapd")
+    || ProcessInfo.processInfo.environment["MAILSENTRY_MODE"] == "imapd"
 
 if mirrorMode {
     await runMirror()
+} else if imapdMode {
+    await runIMAPD()
 } else if CommandLine.arguments.contains("--check") {
     await runCheck()
 } else {

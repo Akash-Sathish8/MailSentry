@@ -11,6 +11,7 @@
 		2B4D01F5E9B11327CF92910C /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3B4E1CA143B20D40C09AA5C5 /* GatepostCore */; };
 		3D3A8CEB9B7263E82FDD1EC7 /* MailSentryGateway.app in Embed Helpers */ = {isa = PBXBuildFile; fileRef = C142CA9640A121C1728D855F /* MailSentryGateway.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		4DCC6FCA9849B1E100088E8A /* com.akashsathish.mailsentry.mirror.plist in Embed LaunchAgents */ = {isa = PBXBuildFile; fileRef = F3F2476790CCFC78F7EE80A5 /* com.akashsathish.mailsentry.mirror.plist */; };
+		4DCC6FCA9849B1E100088E8B /* com.akashsathish.mailsentry.imapd.plist in Embed LaunchAgents */ = {isa = PBXBuildFile; fileRef = F3F2476790CCFC78F7EE80A6 /* com.akashsathish.mailsentry.imapd.plist */; };
 		7E4F9C873F1AA20A611F8DA9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F52ABC2924323FDB9E026235 /* PrivacyInfo.xcprivacy */; };
 		9E4774CC70834292904ADBA2 /* MailSentryExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D1C32A1E6AC5CDAEF70CE1AC /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 593517D5A80D8FFC22F3D687 /* GatepostCore */; };
@@ -66,6 +67,7 @@
 			dstSubfolderSpec = 1;
 			files = (
 				4DCC6FCA9849B1E100088E8A /* com.akashsathish.mailsentry.mirror.plist in Embed LaunchAgents */,
+				4DCC6FCA9849B1E100088E8B /* com.akashsathish.mailsentry.imapd.plist in Embed LaunchAgents */,
 			);
 			name = "Embed LaunchAgents";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -85,6 +87,7 @@
 		C142CA9640A121C1728D855F /* MailSentryGateway.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MailSentryGateway.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C36326C7D5A472B250CE8D97 /* MailSentryGateway.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = MailSentryGateway.entitlements; sourceTree = "<group>"; };
 		F3F2476790CCFC78F7EE80A5 /* com.akashsathish.mailsentry.mirror.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = com.akashsathish.mailsentry.mirror.plist; path = MailSentry/LaunchAgents/com.akashsathish.mailsentry.mirror.plist; sourceTree = "<group>"; };
+		F3F2476790CCFC78F7EE80A6 /* com.akashsathish.mailsentry.imapd.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = com.akashsathish.mailsentry.imapd.plist; path = MailSentry/LaunchAgents/com.akashsathish.mailsentry.imapd.plist; sourceTree = "<group>"; };
 		F52ABC2924323FDB9E026235 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -92,6 +95,7 @@
 		1B610CA64F48B8E4FEC2C5D8 /* Exceptions for "MailSentry" folder in "MailSentry" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				LaunchAgents/com.akashsathish.mailsentry.imapd.plist,
 				LaunchAgents/com.akashsathish.mailsentry.mirror.plist,
 			);
 			target = 498F6B50303A4D630051C863 /* MailSentry */;
@@ -165,6 +169,7 @@
 				4A0F3096F556C5471776AF0A /* MailSentryExtension */,
 				1EAA6C63D187F089638F999F /* MailSentryGateway */,
 				F3F2476790CCFC78F7EE80A5 /* com.akashsathish.mailsentry.mirror.plist */,
+				F3F2476790CCFC78F7EE80A6 /* com.akashsathish.mailsentry.imapd.plist */,
 			);
 			sourceTree = "<group>";
 		};
