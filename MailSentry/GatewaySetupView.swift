@@ -1,4 +1,5 @@
 import SwiftUI
+import ServiceManagement
 import GatewayCore
 
 /// Gateway setup: mail account (stored only in the keychain), connection
@@ -111,10 +112,53 @@ struct GatewaySetupView: View {
                     Text("20 per hour").tag(20)
                 }
             }
+            #if DEBUG
+            // M0 probe support, deleted after the launchd verdict is recorded
+            // in docs/phase3-mirror.md.
+            Section("Mirror probe (temporary)") {
+                HStack {
+                    Button("Register") {
+                        do {
+                            try SMAppService.agent(
+                                plistName: "com.akashsathish.mailsentry.mirror.plist").register()
+                            probeStatus = describeProbeStatus()
+                        } catch {
+                            probeStatus = "register failed: \(error)"
+                        }
+                    }
+                    Button("Status") { probeStatus = describeProbeStatus() }
+                    Button("Unregister") {
+                        try? SMAppService.agent(
+                            plistName: "com.akashsathish.mailsentry.mirror.plist").unregister()
+                        probeStatus = describeProbeStatus()
+                    }
+                    Button("Open Login Items") {
+                        SMAppService.openSystemSettingsLoginItems()
+                    }
+                }
+                if let probeStatus {
+                    Text(probeStatus).font(.caption).textSelection(.enabled)
+                }
+            }
+            #endif
         }
         .formStyle(.grouped)
         .onAppear(perform: loadExisting)
     }
+
+    #if DEBUG
+    @State private var probeStatus: String?
+
+    private func describeProbeStatus() -> String {
+        switch SMAppService.agent(plistName: "com.akashsathish.mailsentry.mirror.plist").status {
+        case .notRegistered: return "status: not registered"
+        case .enabled: return "status: enabled (probe ran; check mirror-probe.log)"
+        case .requiresApproval: return "status: requires approval in System Settings, Login Items"
+        case .notFound: return "status: plist not found in the app bundle"
+        @unknown default: return "status: unknown"
+        }
+    }
+    #endif
 
     /// Label above a bordered, left-aligned field: unmistakably a place to type.
     private func field(

@@ -10,6 +10,7 @@
 		22CE8608CB34076FB2C35542 /* MailKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 44CB5B2484E0AA3A4154929F /* MailKit.framework */; };
 		2B4D01F5E9B11327CF92910C /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3B4E1CA143B20D40C09AA5C5 /* GatepostCore */; };
 		3D3A8CEB9B7263E82FDD1EC7 /* MailSentryGateway.app in Embed Helpers */ = {isa = PBXBuildFile; fileRef = C142CA9640A121C1728D855F /* MailSentryGateway.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		4DCC6FCA9849B1E100088E8A /* com.akashsathish.mailsentry.mirror.plist in Embed LaunchAgents */ = {isa = PBXBuildFile; fileRef = F3F2476790CCFC78F7EE80A5 /* com.akashsathish.mailsentry.mirror.plist */; };
 		7E4F9C873F1AA20A611F8DA9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F52ABC2924323FDB9E026235 /* PrivacyInfo.xcprivacy */; };
 		9E4774CC70834292904ADBA2 /* MailSentryExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D1C32A1E6AC5CDAEF70CE1AC /* GatepostCore in Frameworks */ = {isa = PBXBuildFile; productRef = 593517D5A80D8FFC22F3D687 /* GatepostCore */; };
@@ -58,6 +59,17 @@
 			name = "Embed Helpers";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C62234DF0C6E1C8927DEF0BD /* Embed LaunchAgents */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LaunchAgents;
+			dstSubfolderSpec = 1;
+			files = (
+				4DCC6FCA9849B1E100088E8A /* com.akashsathish.mailsentry.mirror.plist in Embed LaunchAgents */,
+			);
+			name = "Embed LaunchAgents";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -72,8 +84,19 @@
 		8A453B9108EBB721E4268145 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C142CA9640A121C1728D855F /* MailSentryGateway.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MailSentryGateway.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C36326C7D5A472B250CE8D97 /* MailSentryGateway.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = MailSentryGateway.entitlements; sourceTree = "<group>"; };
+		F3F2476790CCFC78F7EE80A5 /* com.akashsathish.mailsentry.mirror.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = com.akashsathish.mailsentry.mirror.plist; path = MailSentry/LaunchAgents/com.akashsathish.mailsentry.mirror.plist; sourceTree = "<group>"; };
 		F52ABC2924323FDB9E026235 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		1B610CA64F48B8E4FEC2C5D8 /* Exceptions for "MailSentry" folder in "MailSentry" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				LaunchAgents/com.akashsathish.mailsentry.mirror.plist,
+			);
+			target = 498F6B50303A4D630051C863 /* MailSentry */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		498F6B53303A4D630051C863 /* MailSentry */ = {
@@ -141,6 +164,7 @@
 				42FC5B13BCD70EE3CBCCC197 /* Frameworks */,
 				4A0F3096F556C5471776AF0A /* MailSentryExtension */,
 				1EAA6C63D187F089638F999F /* MailSentryGateway */,
+				F3F2476790CCFC78F7EE80A5 /* com.akashsathish.mailsentry.mirror.plist */,
 			);
 			sourceTree = "<group>";
 		};
@@ -227,6 +251,7 @@
 				498F6B4F303A4D630051C863 /* Resources */,
 				661E7304A8276C37B5CEF650 /* Embed App Extensions */,
 				BA229103A2032AB02AA9CDDA /* Embed Helpers */,
+				C62234DF0C6E1C8927DEF0BD /* Embed LaunchAgents */,
 			);
 			buildRules = (
 			);

@@ -15,6 +15,7 @@
 // ~/Library/Logs/Claude/mcp-server-*.log.
 
 import Foundation
+import Security
 import GatepostCore
 import GatewayCore
 
@@ -120,9 +121,99 @@ func emitCheck(_ result: [String: String]) {
     FileHandle.standardOutput.write(Data("\n".utf8))
 }
 
+// MARK: - Mirror mode (M0: launchd-context probe; the real loop lands in M4)
+
+// G1 proved keychain/app group/TLS from a Claude-Desktop-spawned process.
+// launchd is a different launch context, so phase 3 re-proves all three
+// before anything builds on it. Probe code is deleted after the verdict,
+// same as G1.
+func runMirrorProbe() async {
+    var lines: [String] = ["MailSentry mirror probe (launchd context)"]
+    let env = ProcessInfo.processInfo.environment
+    lines.append("pid=\(getpid()) ppid=\(getppid()) mode=\(env["MAILSENTRY_MODE"] ?? "<unset>")")
+    lines.append("HOME=\(env["HOME"] ?? "<unset>")")
+    lines.append("sandbox-container-id=\(env["APP_SANDBOX_CONTAINER_ID"] ?? "<unset>")")
+
+    // Keychain: querying the gateway-account slot proves the access group is
+    // reachable even when no item exists yet (item-not-found is a PASS for
+    // the entitlement, distinct from errSecMissingEntitlement).
+    let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: CredentialStore.service,
+        kSecAttrAccessGroup as String: CredentialStore.accessGroup,
+        kSecUseDataProtectionKeychain as String: true,
+        kSecReturnData as String: true,
+        kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var item: CFTypeRef?
+    switch SecItemCopyMatching(query as CFDictionary, &item) {
+    case errSecSuccess:
+        lines.append("keychain: PASS (account item read, \((item as? Data)?.count ?? 0) bytes)")
+    case errSecItemNotFound:
+        lines.append("keychain: PASS (access group reachable; no account saved yet)")
+    case errSecMissingEntitlement:
+        lines.append("keychain: FAIL errSecMissingEntitlement (-34018)")
+    case let status:
+        lines.append("keychain: FAIL OSStatus \(status)")
+    }
+
+    if let container = FileManager.default.containerURL(
+        forSecurityApplicationGroupIdentifier: AppGroup.identifier) {
+        let dir = container.appendingPathComponent("Logs", isDirectory: true)
+        let nonce = UUID().uuidString
+        let url = dir.appendingPathComponent("mirror-probe-nonce.txt")
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try Data(nonce.utf8).write(to: url, options: .atomic)
+            let back = try String(contentsOf: url, encoding: .utf8)
+            try FileManager.default.removeItem(at: url)
+            lines.append(back == nonce ? "app-group: PASS" : "app-group: FAIL (read-back mismatch)")
+        } catch {
+            lines.append("app-group: FAIL \(error)")
+        }
+    } else {
+        lines.append("app-group: FAIL (container unresolved)")
+    }
+
+    do {
+        let transport = TLSTransport(host: "imap.mail.me.com", port: 993)
+        try await transport.start(timeoutSeconds: 10)
+        if let greeting = try await transport.receive() {
+            let text = String(decoding: greeting.prefix(60), as: UTF8.self)
+            lines.append("tls: PASS (greeting: \(text.trimmingCharacters(in: .whitespacesAndNewlines)))")
+        } else {
+            lines.append("tls: PARTIAL (connected, no greeting)")
+        }
+        await transport.close()
+    } catch {
+        lines.append("tls: FAIL \(error)")
+    }
+
+    let report = lines.joined(separator: "\n")
+    diag(report)
+    if let container = FileManager.default.containerURL(
+        forSecurityApplicationGroupIdentifier: AppGroup.identifier) {
+        let logURL = container.appendingPathComponent("Logs/mirror-probe.log")
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let entry = Data("\(stamp)\n\(report)\n---\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: logURL) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: entry)
+        } else {
+            try? entry.write(to: logURL)
+        }
+    }
+}
+
 // MARK: - Dispatch
 
-if CommandLine.arguments.contains("--check") {
+let mirrorMode = CommandLine.arguments.contains("--mirror")
+    || ProcessInfo.processInfo.environment["MAILSENTRY_MODE"] == "mirror"
+
+if mirrorMode {
+    await runMirrorProbe()
+} else if CommandLine.arguments.contains("--check") {
     await runCheck()
 } else {
     await runGateway()

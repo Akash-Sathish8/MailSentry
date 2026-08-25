@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.akashsathish.mailsentry.mirror</string>
+	<key>BundleProgram</key>
+	<string>Contents/Helpers/MailSentryGateway.app/Contents/MacOS/MailSentryGateway</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>MAILSENTRY_MODE</key>
+		<string>mirror</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- M0 probe phase: run once, no respawn. M4 flips KeepAlive on for the
+	     long-running mirror loop. -->
+	<key>KeepAlive</key>
+	<false/>
+	<key>ProcessType</key>
+	<string>Background</string>
+</dict>
+</plist>
