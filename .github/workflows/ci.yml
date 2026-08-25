@@ -16,6 +16,16 @@ jobs:
       - name: Run tests
         run: swift test --package-path GatepostCore
 
+  gateway-package-tests:
+    name: GatewayCore tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: Run tests
+        run: swift test --package-path GatewayCore
+
   app-build:
     name: App + extension build (unsigned)
     runs-on: macos-26
