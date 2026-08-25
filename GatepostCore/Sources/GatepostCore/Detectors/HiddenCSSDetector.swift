@@ -93,19 +93,36 @@ public struct HiddenCSSDetector: Detector {
             let reason: InlineCSS.HidingReason?
         }
         var stack: [StackEntry] = []
+        // Per-name stack indices (ascending) and a style/script/title depth
+        // counter: the walk must stay O(n) on crafted input — per-token
+        // whole-stack scans were quadratic on deep nesting or a run of
+        // never-matching end tags, well past the scan-time budget on a
+        // 10 MB part.
+        var indexByName: [String: [Int]] = [:]
+        var chromeDepth = 0
         var regions: [HiddenRegion] = []
         var openRegion: HiddenRegion?
         var sawVisibleText = false
 
         func currentHiding() -> (Bool, InlineCSS.HidingReason?) {
-            for entry in stack.reversed() where entry.hiding {
-                return (true, entry.reason)
-            }
-            return (false, nil)
+            // `hiding` is cumulative (parent-OR-self at push) and pops remove
+            // whole suffixes, so the top entry answers for the chain.
+            guard let top = stack.last, top.hiding else { return (false, nil) }
+            return (true, top.reason)
         }
         func closeRegion() {
             if let region = openRegion { regions.append(region) }
             openRegion = nil
+        }
+        func popSubrange(from index: Int) {
+            for removed in stack[index...] {
+                indexByName[removed.name]?.removeLast()
+                if removed.name == "style" || removed.name == "script"
+                    || removed.name == "title" {
+                    chromeDepth -= 1
+                }
+            }
+            stack.removeSubrange(index...)
         }
 
         for token in tokens {
@@ -122,7 +139,9 @@ public struct HiddenCSSDetector: Detector {
                         reason = r
                     }
                     if attrName == "class" {
-                        for cls in value.lowercased().split(separator: " ")
+                        // HTML class lists split on any whitespace, not just
+                        // spaces — a tab-separated list must still match.
+                        for cls in value.lowercased().split(whereSeparator: \.isWhitespace)
                         where sheetHiders.classes.contains(String(cls)) {
                             reason = reason ?? .displayNone
                         }
@@ -139,17 +158,21 @@ public struct HiddenCSSDetector: Detector {
                 // Capping it here silently dropped deep hiders, letting nested
                 // display:none text read as visible.
                 stack.append(StackEntry(name: name, hiding: parentHiding || reason != nil, reason: reason))
+                indexByName[name, default: []].append(stack.count - 1)
+                if name == "style" || name == "script" || name == "title" {
+                    chromeDepth += 1
+                }
 
             case .endTag(let name, _):
-                if let index = stack.lastIndex(where: { $0.name == name }) {
-                    stack.removeSubrange(index...)
+                if let index = indexByName[name]?.last {
+                    popSubrange(from: index)
                 }
                 if !currentHiding().0 { closeRegion() }
 
             case .text(let range):
                 // Text inside style/script is code and title text is chrome —
                 // none of it is hidden content or visible body text.
-                if stack.contains(where: { $0.name == "style" || $0.name == "script" || $0.name == "title" }) { break }
+                if chromeDepth > 0 { break }
 
                 let raw = String(String.UnicodeScalarView(scalars[range]))
                 let (hiding, reason) = currentHiding()
@@ -182,13 +205,15 @@ public struct HiddenCSSDetector: Detector {
         var findings: [Finding] = []
         var benignHiddenSpans: [Span] = []
         for region in regions {
-            if let finding = judge(region: region, html: html, path: path) {
+            if findings.count < Self.maxFindingsPerPart,
+               let finding = judge(region: region, html: html, path: path) {
                 findings.append(finding)
-                if findings.count >= Self.maxFindingsPerPart { break }
             } else {
-                // A region judge() declined (empty spacer or classified
-                // preheader) is a benign hidden block; record it so the scanner
-                // can spare its invisible padding from the zero-width detector.
+                // Everything hidden but not flagged lands here: empty spacers,
+                // classified preheaders, AND any region past the finding cap.
+                // The sanitizer redacts from both lists, so a flood of decoy
+                // findings can never push later hidden text — cap overflow —
+                // into the visible rendering.
                 benignHiddenSpans.append(Span(partPath: path, start: region.start, end: region.end))
             }
         }

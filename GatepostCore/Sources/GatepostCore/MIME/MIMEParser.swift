@@ -13,6 +13,10 @@ public struct MIMEParser {
     public enum Limits {
         public static let maxNestingDepth = 8
         public static let maxDecodedPartBytes = 10 * 1024 * 1024
+        /// Depth and size are capped but fan-out was not: a 10 MB body of
+        /// bare boundary lines yields millions of empty parts, each with its
+        /// own buffers — a hang, not a crash. Real multiparts carry a handful.
+        public static let maxChildrenPerMultipart = 512
     }
 
     public init() {}
@@ -165,7 +169,16 @@ public struct MIMEParser {
             )
         }
 
-        part.children = split.parts.map {
+        if split.parts.count > Limits.maxChildrenPerMultipart {
+            diagnostics.append(
+                ParseDiagnostic(
+                    severity: .warning,
+                    code: "part-count-cap",
+                    detail: "Multipart with \(split.parts.count) children truncated to \(Limits.maxChildrenPerMultipart)."
+                )
+            )
+        }
+        part.children = split.parts.prefix(Limits.maxChildrenPerMultipart).map {
             buildPart(
                 $0,
                 depth: depth + 1,

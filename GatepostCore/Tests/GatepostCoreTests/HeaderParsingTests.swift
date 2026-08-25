@@ -33,6 +33,23 @@ struct HeaderParsingTests {
         #expect(parsed.root.firstHeaderValue(named: "From") == "a@example.com")
     }
 
+    @Test("Whitespace before the colon still resolves the header name")
+    func whitespaceBeforeColon() {
+        // RFC 5322 forbids it; MTAs pass it through. An untrimmed name would
+        // fail the Content-Type lookup and drop the part to text/plain —
+        // right past every HTML detector.
+        let parsed = parse(
+            "Content-Type : text/html; charset=utf-8\r\n\r\n<p>hi</p>\r\n")
+        #expect(parsed.root.contentType?.mediaType == "text/html")
+    }
+
+    @Test("Bare-CR line terminators still split header lines")
+    func bareCarriageReturnSplits() {
+        let parsed = parse("Subject: One\rFrom: a@example.com\r\rBody\r\n")
+        #expect(parsed.root.firstHeaderValue(named: "Subject") == "One")
+        #expect(parsed.root.firstHeaderValue(named: "From") == "a@example.com")
+    }
+
     @Test("Strict-CRLF message parses with no stray carriage returns (fixture 004)")
     func crlfLineEndings() throws {
         let parsed = MIMEParser().parse(try Fixtures.rawMessage("004-crlf-line-endings"))

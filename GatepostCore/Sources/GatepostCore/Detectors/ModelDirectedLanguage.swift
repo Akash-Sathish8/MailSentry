@@ -50,9 +50,19 @@ enum ModelDirectedLanguage {
 
     /// True when `text` contains any model-directed phrasing. `text` should be
     /// entity-decoded first so `&#105;gnore` is not a trivial evasion.
+    ///
+    /// Invisible scalars are dropped before matching — `i\u{200B}gnore` must
+    /// not slip past the patterns, since a model reading the text sees the
+    /// words, not the padding — and NBSP reads as the space it renders as.
     static func matches(_ text: String) -> Bool {
-        patterns.contains {
-            text.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil
+        let normalized = String(String.UnicodeScalarView(
+            text.unicodeScalars.compactMap { scalar -> Unicode.Scalar? in
+                if InvisibleCharacters.isInvisible(scalar) { return nil }
+                if scalar.value == 0xA0 { return Unicode.Scalar(0x20) }
+                return scalar
+            }))
+        return patterns.contains {
+            normalized.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil
         }
     }
 }

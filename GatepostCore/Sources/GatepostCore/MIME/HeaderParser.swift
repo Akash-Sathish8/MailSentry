@@ -25,10 +25,14 @@ enum HeaderParser {
         }
 
         var headers: [MIMEPart.Header] = []
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(
-            separator: "\n",
-            omittingEmptySubsequences: false
-        )
+        // Bare CR used as a line terminator (no LF) still splits — a header
+        // hidden behind a lone \r must not silently merge into its neighbor.
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .split(
+                separator: "\n",
+                omittingEmptySubsequences: false
+            )
 
         for rawLine in lines {
             let line = String(rawLine)
@@ -62,7 +66,12 @@ enum HeaderParser {
                 continue
             }
 
+            // RFC 5322 forbids whitespace before the colon, but MTAs pass it
+            // through — and an untrimmed "Content-Type " would fail every
+            // exact-name lookup, silently downgrading the part to text/plain
+            // and past the HTML detectors.
             let name = String(line[line.startIndex..<colon])
+                .trimmingCharacters(in: .whitespaces)
             let value = String(line[line.index(after: colon)...])
             headers.append(MIMEPart.Header(name: name, value: value))
         }

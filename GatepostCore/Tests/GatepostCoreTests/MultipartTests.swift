@@ -126,6 +126,18 @@ struct MultipartTests {
         #expect(child?.isOpaque == true)
     }
 
+    @Test("Boundary-line flood is capped with a diagnostic, not parsed to millions of parts")
+    func partCountCap() {
+        var raw = "Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n"
+        for i in 0..<(MIMEParser.Limits.maxChildrenPerMultipart + 100) {
+            raw += "--b\r\nContent-Type: text/plain\r\n\r\npart \(i)\r\n"
+        }
+        raw += "--b--\r\n"
+        let parsed = MIMEParser().parse(Data(raw.utf8))
+        #expect(parsed.root.children.count == MIMEParser.Limits.maxChildrenPerMultipart)
+        #expect(parsed.diagnostics.contains { $0.code == "part-count-cap" })
+    }
+
     // Truncation fuzzing now lives in FuzzTests, which cuts every fixture at
     // every stride offset (plus byte flips, boundary/header corruption, and
     // charset lies) rather than one fixture at every 7th byte.

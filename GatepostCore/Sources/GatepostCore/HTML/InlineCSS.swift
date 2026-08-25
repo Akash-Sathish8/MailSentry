@@ -13,10 +13,22 @@ enum InlineCSS {
         case zeroSize = "zero-sized container"
     }
 
-    /// Lowercased key/value pairs with `!important` stripped.
+    /// Lowercased key/value pairs with `!important` stripped. CSS comments
+    /// are replaced with a space first — a comment is whitespace to a
+    /// renderer, so `/**/display:none` hides but `dis/**/play:none` does not
+    /// — and this classifier must agree in both directions.
     static func declarations(_ style: String) -> [String: String] {
         var out: [String: String] = [:]
-        for segment in style.split(separator: ";") {
+        var stripped = style
+        while let open = stripped.range(of: "/*"),
+              let close = stripped.range(of: "*/", range: open.upperBound..<stripped.endIndex) {
+            stripped.replaceSubrange(open.lowerBound..<close.upperBound, with: " ")
+        }
+        // An unterminated comment swallows the rest of the style, per CSS.
+        if let open = stripped.range(of: "/*") {
+            stripped.removeSubrange(open.lowerBound...)
+        }
+        for segment in stripped.split(separator: ";") {
             guard let colon = segment.firstIndex(of: ":") else { continue }
             let key = segment[..<colon].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             var value = segment[segment.index(after: colon)...]

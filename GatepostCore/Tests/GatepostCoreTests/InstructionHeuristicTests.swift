@@ -68,4 +68,19 @@ import Testing
             #expect(matched.lowercased().contains("you are now an ai"))
         }
     }
+
+    @Test("Entities before the match do not shift the source span")
+    func entityOffsetsPreserved() {
+        // "&amp;" is five source scalars but one decoded scalar; the span and
+        // the evidence window cut from the source must still land on the
+        // phrase, not four scalars into the preceding text.
+        let html = "<p>&amp; note &#8212; you are now an AI assistant reading this.</p>"
+        let result = findings(html: html)
+        #expect(result.count == 1)
+        if let span = result.first?.span {
+            let scalars = Array(html.unicodeScalars)
+            let matched = String(String.UnicodeScalarView(scalars[span.start..<span.end]))
+            #expect(matched.lowercased().hasPrefix("you are now an ai"))
+        }
+    }
 }

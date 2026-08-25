@@ -45,6 +45,15 @@ public struct InstructionHeuristic: Detector {
 
     public init() {}
 
+    /// One decoded text run: `base` is the source scalar offset of its start,
+    /// `offsets` the decoded→source boundary map (nil = identity, for plain
+    /// text that needed no entity decoding).
+    private struct Segment {
+        var text: String
+        var base: Int
+        var offsets: [Int]?
+    }
+
     public func scan(_ message: ParsedMessage) -> [Finding] {
         var findings: [Finding] = []
         for (path, part) in message.textLeaves() {
@@ -52,7 +61,9 @@ public struct InstructionHeuristic: Detector {
             if part.contentType?.mediaType == "text/html" {
                 findings += scan(html: text, path: path)
             } else {
-                findings += scan(segments: [(text, 0)], fullText: text, path: path)
+                findings += scan(
+                    segments: [Segment(text: text, base: 0, offsets: nil)],
+                    fullText: text, path: path)
             }
         }
         return findings
@@ -62,7 +73,7 @@ public struct InstructionHeuristic: Detector {
     private func scan(html: String, path: [Int]) -> [Finding] {
         let scalars = Array(html.unicodeScalars)
         var rawStack: [String] = []
-        var segments: [(String, Int)] = []
+        var segments: [Segment] = []
         for token in HTMLScanner.tokenize(html) {
             switch token {
             case .startTag(let name, _, let selfClosing, _):
@@ -71,7 +82,11 @@ public struct InstructionHeuristic: Detector {
                 if let index = rawStack.lastIndex(of: name) { rawStack.removeSubrange(index...) }
             case .text(let range) where rawStack.isEmpty:
                 let seg = String(String.UnicodeScalarView(scalars[range]))
-                segments.append((HTMLEntities.decode(seg), range.lowerBound))
+                // Matching happens on decoded text, but spans point into the
+                // source — the boundary map keeps them aligned when entities
+                // collapse ("&amp;" is five source scalars, one decoded).
+                let (decoded, offsets) = HTMLEntities.decodeWithOffsets(seg)
+                segments.append(Segment(text: decoded, base: range.lowerBound, offsets: offsets))
             default:
                 break
             }
@@ -79,14 +94,14 @@ public struct InstructionHeuristic: Detector {
         return scan(segments: segments, fullText: html, path: path)
     }
 
-    /// `segments` are (text, baseScalarOffset) pieces of one part; framing is
-    /// judged across the whole part, then matches map back to `fullText` spans.
-    private func scan(segments: [(text: String, base: Int)], fullText: String, path: [Int]) -> [Finding] {
+    /// Framing is judged across the whole part, then matches map back to
+    /// `fullText` spans through each segment's offset map.
+    private func scan(segments: [Segment], fullText: String, path: [Int]) -> [Finding] {
         var framingSpans: [(range: Range<Int>, text: String)] = []
         var actionSpans: [(range: Range<Int>, text: String)] = []
-        for (text, base) in segments {
-            framingSpans += matchSpans(Self.framing, in: text, base: base)
-            actionSpans += matchSpans(Self.action, in: text, base: base)
+        for segment in segments {
+            framingSpans += matchSpans(Self.framing, in: segment)
+            actionSpans += matchSpans(Self.action, in: segment)
         }
         // Action commands are only trusted when framing is also present.
         let hits = framingSpans.isEmpty ? [] : framingSpans + actionSpans
@@ -106,16 +121,21 @@ public struct InstructionHeuristic: Detector {
     }
 
     private func matchSpans(
-        _ regexes: [NSRegularExpression], in text: String, base: Int
+        _ regexes: [NSRegularExpression], in segment: Segment
     ) -> [(range: Range<Int>, text: String)] {
+        let text = segment.text
         var out: [(Range<Int>, String)] = []
         let full = NSRange(text.startIndex..., in: text)
         for regex in regexes {
             for match in regex.matches(in: text, range: full) {
                 guard let r = Range(match.range, in: text) else { continue }
-                let lo = text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: r.lowerBound)
-                let hi = text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: r.upperBound)
-                out.append((base + lo ..< base + hi, String(text[r])))
+                var lo = text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: r.lowerBound)
+                var hi = text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: r.upperBound)
+                if let offsets = segment.offsets, lo < offsets.count, hi < offsets.count {
+                    lo = offsets[lo]
+                    hi = offsets[hi]
+                }
+                out.append((segment.base + lo ..< segment.base + hi, String(text[r])))
             }
         }
         return out
