@@ -15,10 +15,12 @@ import GatepostCore
 /// unmirrored message.
 public struct MirrorEngine: Sendable {
     public struct Dependencies: Sendable {
-        /// Factories return connected, authenticated clients — fresh
-        /// TLS+LOGIN per cycle is a deliberate spec trade.
+        /// Factories return ready-to-use sessions. The source is always a
+        /// connected, authenticated client — fresh TLS+LOGIN per cycle is a
+        /// deliberate spec trade. The destination is whatever store backs the
+        /// safe mailbox.
         public var sourceSession: @Sendable () async throws -> IMAPClient
-        public var destinationSession: @Sendable () async throws -> IMAPClient
+        public var destinationSession: @Sendable () async throws -> any MirrorDestinationSession
         /// From/To of the UIDVALIDITY-reset notice message.
         public var destinationAddress: String
         public var builder: MirrorMessageBuilder
@@ -36,7 +38,7 @@ public struct MirrorEngine: Sendable {
 
         public init(
             sourceSession: @escaping @Sendable () async throws -> IMAPClient,
-            destinationSession: @escaping @Sendable () async throws -> IMAPClient,
+            destinationSession: @escaping @Sendable () async throws -> any MirrorDestinationSession,
             destinationAddress: String,
             builder: MirrorMessageBuilder = MirrorMessageBuilder(),
             state: MirrorStateStore,
@@ -85,7 +87,7 @@ public struct MirrorEngine: Sendable {
         var outcome = CycleOutcome()
         var state = deps.state.load() ?? MirrorState()
         var source: IMAPClient?
-        var destination: IMAPClient?
+        var destination: (any MirrorDestinationSession)?
 
         do {
             let src = try await deps.sourceSession()
@@ -108,7 +110,7 @@ public struct MirrorEngine: Sendable {
     // MARK: - Cycle body
 
     private func process(
-        source: IMAPClient, destination: inout IMAPClient?,
+        source: IMAPClient, destination: inout (any MirrorDestinationSession)?,
         state: inout MirrorState, outcome: inout CycleOutcome
     ) async throws {
         let mailbox = try await source.examine(deps.sourceMailbox)
@@ -144,7 +146,8 @@ public struct MirrorEngine: Sendable {
                     copied again; they remain in your real inbox.
                     """,
                 date: Date()))
-            _ = try await dest.append(mailbox: deps.destinationMailbox, message: notice)
+            _ = try await dest.append(
+                mailbox: deps.destinationMailbox, message: notice, internalDate: nil)
             state.uidValidity = uidValidity
             state.lastMirroredUID = baseline
             state.inFlight = []
@@ -226,7 +229,7 @@ public struct MirrorEngine: Sendable {
 
     private func mirror(
         uid: Int, summary: MessageSummary, uidValidity: Int,
-        source: IMAPClient, destination: inout IMAPClient?,
+        source: IMAPClient, destination: inout (any MirrorDestinationSession)?,
         state: inout MirrorState, outcome: inout CycleOutcome
     ) async throws {
         var built: MirrorMessageBuilder.Built
@@ -259,7 +262,8 @@ public struct MirrorEngine: Sendable {
             state.inFlight = [MirrorState.InFlight(uid: uid, messageID: stub.messageID)]
             try deps.state.save(state)
             do {
-                _ = try await dest.append(mailbox: deps.destinationMailbox, message: stub.data)
+                _ = try await dest.append(
+                    mailbox: deps.destinationMailbox, message: stub.data, internalDate: nil)
                 built = stub
             } catch {
                 // Halt: keep inFlight (the APPEND may have half-landed; next
@@ -297,7 +301,7 @@ public struct MirrorEngine: Sendable {
     // MARK: - Helpers
 
     private func appendWithRetry(
-        _ destination: IMAPClient, _ message: Data, internalDate: String?
+        _ destination: any MirrorDestinationSession, _ message: Data, internalDate: String?
     ) async throws {
         do {
             _ = try await destination.append(
@@ -308,7 +312,9 @@ public struct MirrorEngine: Sendable {
         }
     }
 
-    private func openDestination(_ destination: inout IMAPClient?) async throws -> IMAPClient {
+    private func openDestination(
+        _ destination: inout (any MirrorDestinationSession)?
+    ) async throws -> any MirrorDestinationSession {
         if let destination { return destination }
         let client = try await deps.destinationSession()
         destination = client
@@ -318,7 +324,9 @@ public struct MirrorEngine: Sendable {
     /// Message-IDs of the destination's most recent messages — the crash
     /// recovery dedup window. Message-ID is the only header Gmail's IMAP
     /// SEARCH honors, hence the summary comparison instead of a search.
-    private func recentDestinationMessageIDs(_ destination: IMAPClient) async throws -> Set<String> {
+    private func recentDestinationMessageIDs(
+        _ destination: any MirrorDestinationSession
+    ) async throws -> Set<String> {
         _ = try await destination.examine(deps.destinationMailbox)
         let uids = try await destination.uidSearch("ALL").sorted().suffix(deps.dedupWindow)
         guard !uids.isEmpty else { return [] }
