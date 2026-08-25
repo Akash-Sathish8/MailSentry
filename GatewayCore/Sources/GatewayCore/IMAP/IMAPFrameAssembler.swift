@@ -39,8 +39,17 @@ public struct IMAPFrameAssembler: Sendable {
     private var literalRemaining = 0
     private var discardingLiteral = false
     private var currentLiteral = Data()
+    private var pendingNonSync = false
 
     public init() {}
+
+    /// Mid-literal state, exposed for the server side of the protocol: a
+    /// client that announced `{N}` is waiting for a `+` continuation before it
+    /// sends the bytes — not answering deadlocks the connection.
+    public var isAwaitingLiteral: Bool { literalRemaining > 0 }
+    public var pendingLiteralBytes: Int { literalRemaining }
+    /// False for the `{N+}` LITERAL+ form, whose bytes arrive unprompted.
+    public var awaitingContinuation: Bool { literalRemaining > 0 && !pendingNonSync }
 
     public mutating func append(_ chunk: Data) throws -> [RawIMAPResponse] {
         var responses: [RawIMAPResponse] = []
@@ -81,7 +90,7 @@ public struct IMAPFrameAssembler: Sendable {
             let text = String(decoding: lineBuffer, as: UTF8.self)
             lineBuffer = []
 
-            if let (count, stripped) = Self.trailingLiteral(text) {
+            if let (count, stripped, nonSync) = Self.trailingLiteral(text) {
                 segments.append(stripped)
                 // A server streaming `x {1}` fragments forever must not grow
                 // one logical response without bound — cap the segment count
@@ -98,6 +107,7 @@ public struct IMAPFrameAssembler: Sendable {
                 } else {
                     literalRemaining = count
                     discardingLiteral = count > Self.maxLiteralBytes
+                    pendingNonSync = nonSync
                 }
             } else {
                 segments.append(text)
@@ -111,14 +121,20 @@ public struct IMAPFrameAssembler: Sendable {
         return responses
     }
 
-    /// A line ending in `{N}` announces N literal bytes follow. Returns the
-    /// count and the line with the marker removed, or nil if the suffix isn't
-    /// a literal marker.
-    static func trailingLiteral(_ text: String) -> (count: Int, stripped: String)? {
+    /// A line ending in `{N}` announces N literal bytes follow; `{N+}` is the
+    /// LITERAL+ non-synchronizing form (tolerated, never advertised). Returns
+    /// the count, the line with the marker removed, and the non-sync flag —
+    /// or nil if the suffix isn't a literal marker.
+    static func trailingLiteral(_ text: String) -> (count: Int, stripped: String, nonSync: Bool)? {
         guard text.hasSuffix("}"), let braceIndex = text.lastIndex(of: "{") else { return nil }
-        let digits = text[text.index(after: braceIndex)..<text.index(before: text.endIndex)]
+        var digits = text[text.index(after: braceIndex)..<text.index(before: text.endIndex)]
+        var nonSync = false
+        if digits.hasSuffix("+") {
+            digits = digits.dropLast()
+            nonSync = true
+        }
         guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), let count = Int(digits)
         else { return nil }
-        return (count, String(text[..<braceIndex]))
+        return (count, String(text[..<braceIndex]), nonSync)
     }
 }
