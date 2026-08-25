@@ -1,0 +1,4 @@
+# Server refuses before the continuation: the literal is never transmitted.
+S: * OK test server ready
+C: a1 APPEND "Safe" {18}
+S: a1 NO [TOOBIG] Message exceeds the quota

@@ -1,0 +1,7 @@
+# EXAMINE reports UIDNEXT: the mirror's watermark baseline.
+S: * OK test server ready
+C: a1 EXAMINE "INBOX"
+S: * 7 EXISTS
+S: * OK [UIDVALIDITY 4242] UIDs valid
+S: * OK [UIDNEXT 4392] Predicted next UID
+S: a1 OK [READ-ONLY] EXAMINE completed

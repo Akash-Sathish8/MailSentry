@@ -1,0 +1,9 @@
+# Literal accepted, then rejected: structured commandFailed with server text.
+S: * OK test server ready
+C: a1 APPEND "Safe" {18}
+S: + go ahead
+C: Subject: t
+C:
+C: hi
+C:
+S: a1 NO Quota exceeded

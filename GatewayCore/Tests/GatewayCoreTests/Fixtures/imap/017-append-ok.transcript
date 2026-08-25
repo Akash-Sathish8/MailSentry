@@ -1,0 +1,9 @@
+# APPEND via the literal-continuation machinery; no flags on purpose.
+S: * OK test server ready
+C: a1 APPEND "Safe" {18}
+S: + Ready for literal data
+C: Subject: t
+C:
+C: hi
+C:
+S: a1 OK APPEND completed

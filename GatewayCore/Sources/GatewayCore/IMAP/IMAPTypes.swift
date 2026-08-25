@@ -23,11 +23,27 @@ public struct SelectedMailbox: Sendable, Equatable {
     /// a change invalidates every id previously handed to an agent.
     public var uidValidity: Int?
     public var exists: Int?
+    /// Next UID the server will assign — the mirror's watermark baseline at
+    /// enablement and after a UIDVALIDITY reset.
+    public var uidNext: Int?
 
-    public init(name: String, uidValidity: Int? = nil, exists: Int? = nil) {
+    public init(name: String, uidValidity: Int? = nil, exists: Int? = nil, uidNext: Int? = nil) {
         self.name = name
         self.uidValidity = uidValidity
         self.exists = exists
+        self.uidNext = uidNext
+    }
+}
+
+/// Outcome of an APPEND; uid fields present only when the server offers
+/// UIDPLUS ([APPENDUID ...]).
+public struct AppendResult: Sendable, Equatable {
+    public var uidValidity: Int?
+    public var uid: Int?
+
+    public init(uidValidity: Int? = nil, uid: Int? = nil) {
+        self.uidValidity = uidValidity
+        self.uid = uid
     }
 }
 
@@ -76,12 +92,19 @@ public struct MessageSummary: Sendable, Equatable {
     public var flags: [String]
     public var size: Int?
     public var envelope: IMAPEnvelope?
+    /// Server arrival timestamp, verbatim; the mirror passes it to APPEND
+    /// after validation so copies keep their arrival order.
+    public var internalDate: String?
 
-    public init(uid: Int, flags: [String] = [], size: Int? = nil, envelope: IMAPEnvelope? = nil) {
+    public init(
+        uid: Int, flags: [String] = [], size: Int? = nil, envelope: IMAPEnvelope? = nil,
+        internalDate: String? = nil
+    ) {
         self.uid = uid
         self.flags = flags
         self.size = size
         self.envelope = envelope
+        self.internalDate = internalDate
     }
 }
 

@@ -36,4 +36,30 @@ enum IMAPCommandEncoder {
     static func sanitizedCriteria(_ criteria: String) -> String {
         criteria.components(separatedBy: .newlines).joined(separator: " ")
     }
+
+    /// APPEND rides the same continuation machinery as LOGIN: chunk 1 ends
+    /// with the literal marker, chunk 2 (the message + CRLF) is released only
+    /// after the server's `+`. No flags argument on purpose — mirrored copies
+    /// must arrive unread.
+    static func append(tag: String, mailbox: String, internalDate: String?, message: Data)
+        -> [Data]
+    {
+        var command = "\(tag) APPEND \(quotedMailbox(mailbox))"
+        if let internalDate {
+            command += " \"\(internalDate)\""
+        }
+        command += " {\(message.count)}\r\n"
+        var literal = message
+        literal.append(contentsOf: Data("\r\n".utf8))
+        return [Data(command.utf8), literal]
+    }
+
+    /// INTERNALDATE comes from the source server — server data that would be
+    /// interpolated back into a command line. Validate against the strict
+    /// RFC 3501 date-time shape or drop it (the destination stamps now).
+    static func validatedInternalDate(_ raw: String) -> String? {
+        let pattern = #"^[ 0-3]?\d-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}$"#
+        guard raw.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        return raw
+    }
 }
