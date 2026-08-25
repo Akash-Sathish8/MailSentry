@@ -23,42 +23,18 @@ public struct GatewayAccount: Codable, Sendable, Equatable {
     }
 }
 
-/// The safe-mailbox destination account. Deliberately NOT a `GatewayAccount`:
-/// the mirror only ever APPENDs over IMAP, so an SMTP shape here would be
-/// dead — and dishonest — data. (Side effect worth having: providers whose
-/// submission the gateway can't speak yet, like iCloud and Outlook, are fully
-/// supported as destinations.)
-public struct MirrorDestination: Codable, Sendable, Equatable {
-    public var emailAddress: String
-    public var imapHost: String
-    public var imapPort: UInt16
-
-    public init(emailAddress: String, imapHost: String, imapPort: UInt16 = 993) {
-        self.emailAddress = emailAddress
-        self.imapHost = imapHost
-        self.imapPort = imapPort
-    }
-}
-
 /// Mailbox credentials live in the shared-access-group data-protection
 /// keychain — never the app group container (spec rule). The app writes
-/// during setup; the helper reads at launch. Two slots, one service name
-/// each: the gateway (source) account and the safe-mailbox destination.
+/// during setup; the helper reads at launch.
 /// Not exercised by `swift test`: keychain access groups need a provisioned,
 /// signed process, which is exactly what probes G1 and M0 validated on real
 /// hardware.
 public enum CredentialStore {
     public static let service = "com.akashsathish.mailsentry.gateway-account"
-    public static let mirrorService = "com.akashsathish.mailsentry.mirror-destination"
     public static let accessGroup = "6LUH3937N2.com.akashsathish.mailsentry.shared"
 
     private struct Payload: Codable {
         var account: GatewayAccount
-        var password: String
-    }
-
-    private struct MirrorPayload: Codable {
-        var destination: MirrorDestination
         var password: String
     }
 
@@ -79,25 +55,6 @@ public enum CredentialStore {
 
     public static func delete() {
         deleteItem(service: service)
-    }
-
-    // MARK: - Mirror destination slot
-
-    public static func saveMirrorDestination(_ destination: MirrorDestination, password: String) throws {
-        try writeItem(
-            service: mirrorService,
-            data: JSONEncoder().encode(MirrorPayload(destination: destination, password: password)))
-    }
-
-    public static func loadMirrorDestination() -> (destination: MirrorDestination, password: String)? {
-        guard let data = readItem(service: mirrorService),
-              let payload = try? JSONDecoder().decode(MirrorPayload.self, from: data)
-        else { return nil }
-        return (payload.destination, payload.password)
-    }
-
-    public static func deleteMirrorDestination() {
-        deleteItem(service: mirrorService)
     }
 
     // MARK: - Shared keychain plumbing

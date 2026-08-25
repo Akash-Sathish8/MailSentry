@@ -3,9 +3,9 @@ import Testing
 import GatepostCore
 @testable import GatewayCore
 
-/// Two scripted transports drive every scenario: the source inbox and the
-/// safe-mailbox destination. Byte-exact expectations on the destination pin
-/// exactly what the mirror uploads.
+/// A scripted transport drives the source inbox; the destination is the real
+/// `LocalMailStore` in a temp directory, or a scripted double for failure
+/// paths. Byte-exact reads from the store pin exactly what the mirror wrote.
 @Suite struct MirrorEngineTests {
     // MARK: - Script helpers
 
@@ -60,26 +60,57 @@ import GatepostCore
         ]
     }
 
-    private func appendExchange(
-        tag: String, message: Data, internalDate: String?, reply: String
-    ) -> [ScriptEntry] {
-        let chunks = IMAPCommandEncoder.append(
-            tag: tag, mailbox: "INBOX", internalDate: internalDate, message: message)
-        return [.expectClient(chunks[0]), s("+ go"), .expectClient(chunks[1]), s("\(tag) \(reply)")]
-    }
-
     private func tempStore() -> MirrorStateStore {
         MirrorStateStore(
             directory: FileManager.default.temporaryDirectory
                 .appendingPathComponent("mirror-\(UUID().uuidString)", isDirectory: true))
     }
 
+    private func tempMailStore() -> LocalMailStore {
+        LocalMailStore(
+            directory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("safe-\(UUID().uuidString)", isDirectory: true))
+    }
+
+    /// Pre-populates the destination the way earlier cycles would have.
+    private func seed(_ mail: LocalMailStore, messageIDs: [String]) throws {
+        for id in messageIDs {
+            _ = try mail.append(
+                mailbox: "INBOX", message: Data("Message-ID: \(id)\r\n\r\nseed\r\n".utf8),
+                internalDate: nil)
+        }
+    }
+
+    /// Destination double for failure paths: scripted append outcomes,
+    /// recorded payloads. Everything else answers empty.
+    private actor ScriptedDestination: MirrorDestinationSession {
+        enum Step { case ok, fail }
+        private var script: [Step]
+        private(set) var appended: [Data] = []
+
+        init(script: [Step]) { self.script = script }
+
+        func append(mailbox: String, message: Data, internalDate: String?) throws -> AppendResult {
+            let step = script.isEmpty ? Step.ok : script.removeFirst()
+            guard step == .ok else {
+                throw IMAPError(
+                    kind: .commandFailed, message: "APPEND failed", serverText: "NO quota")
+            }
+            appended.append(message)
+            return AppendResult()
+        }
+
+        func examine(_ mailbox: String) throws -> SelectedMailbox { SelectedMailbox(name: mailbox) }
+        func uidSearch(_ criteria: String) throws -> [Int] { [] }
+        func fetchSummaries(uids: [Int]) throws -> [MessageSummary] { [] }
+        func logout() {}
+    }
+
     private func makeEngine(
-        source: [ScriptEntry], destination: [ScriptEntry]?, store: MirrorStateStore,
-        batchLimit: Int = 50
-    ) -> (MirrorEngine, ScriptedTransport, ScriptedTransport?) {
+        source: [ScriptEntry], destination: (any MirrorDestinationSession)?,
+        store: MirrorStateStore, batchLimit: Int = 50
+    ) -> (MirrorEngine, ScriptedTransport) {
         let sourceTransport = ScriptedTransport(entries: source)
-        let destTransport = destination.map { ScriptedTransport(entries: $0) }
         let deps = MirrorEngine.Dependencies(
             sourceSession: {
                 let client = IMAPClient(transport: sourceTransport)
@@ -87,19 +118,18 @@ import GatepostCore
                 return client
             },
             destinationSession: {
-                guard let destTransport else {
-                    throw IMAPError(kind: .connectionClosed, message: "destination must not be dialed")
+                guard let destination else {
+                    throw IMAPError(
+                        kind: .connectionClosed, message: "destination must not be opened")
                 }
-                let client = IMAPClient(transport: destTransport)
-                try await client.connect()
-                return client
+                return destination
             },
-            destinationAddress: "safe@example.com",
+            destinationAddress: "notice@mailsentry.local",
             state: store,
             attribution: AddressAttribution(
                 mainAddress: "akash@example.com", aliases: ["akash+shop@example.com"]),
             batchLimit: batchLimit)
-        return (MirrorEngine(dependencies: deps), sourceTransport, destTransport)
+        return (MirrorEngine(dependencies: deps), sourceTransport)
     }
 
     private func built(_ fixture: String, uid: Int) throws -> MirrorMessageBuilder.Built {
@@ -138,15 +168,9 @@ import GatepostCore
             + bodyFetch(uid: 10, sizeTag: "a4", bodyTag: "a5", bytes: eml1)
             + bodyFetch(uid: 11, sizeTag: "a6", bodyTag: "a7", bytes: eml2)
             + logout("a8")
-        let destination = [s("* OK ready")]
-            + appendExchange(tag: "a1", message: built1.data, internalDate: Self.internalDate,
-                             reply: "OK [APPENDUID 55 1] done")
-            + appendExchange(tag: "a2", message: built2.data, internalDate: Self.internalDate,
-                             reply: "OK done")
-            + logout("a3")
+        let mail = tempMailStore()
 
-        let (engine, sourceTransport, destTransport) = makeEngine(
-            source: source, destination: destination, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: mail, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome.mirrored == 2)
@@ -158,10 +182,13 @@ import GatepostCore
         #expect(state?.mirroredCount == 2)
         #expect(state?.lastError == nil)
         #expect(state?.lastCycleAt != nil)
+        // Byte-exact copies land in the safe mailbox, arrival dates intact.
+        #expect(try mail.uidSearch("ALL") == [1, 2])
+        #expect(mail.messageData(uid: 1) == built1.data)
+        #expect(mail.messageData(uid: 2) == built2.data)
+        #expect(try mail.fetchSummaries(uids: [1]).first?.internalDate == Self.internalDate)
         let sourceIssues = await sourceTransport.issues()
-        let destIssues = await destTransport!.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
-        #expect(destIssues.isEmpty, "\(destIssues)")
     }
 
     @Test func nothingNewNeverDialsDestination() async throws {
@@ -173,7 +200,7 @@ import GatepostCore
             + [c("a2 UID SEARCH UID 12:*"), s("* SEARCH 11"), s("a2 OK done")]
             + logout("a3")
 
-        let (engine, sourceTransport, _) = makeEngine(source: source, destination: nil, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: nil, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome == MirrorEngine.CycleOutcome())
@@ -196,13 +223,9 @@ import GatepostCore
                s("a3 OK done")]
             + bodyFetch(uid: 11, sizeTag: "a4", bodyTag: "a5", bytes: eml2)
             + logout("a6")
-        let destination = [s("* OK ready")]
-            + appendExchange(tag: "a1", message: built2.data, internalDate: Self.internalDate,
-                             reply: "OK done")
-            + logout("a2")
+        let mail = tempMailStore()
 
-        let (engine, sourceTransport, destTransport) = makeEngine(
-            source: source, destination: destination, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: mail, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome.keptPrivate == 1)
@@ -210,10 +233,11 @@ import GatepostCore
         let state = store.load()
         #expect(state?.privateCounts["akash+shop@example.com"] == 1)
         #expect(state?.lastMirroredUID == 11)
+        // Only the attributed message reached the safe mailbox.
+        #expect(try mail.uidSearch("ALL") == [1])
+        #expect(mail.messageData(uid: 1) == built2.data)
         let sourceIssues = await sourceTransport.issues()
-        let destIssues = await destTransport!.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
-        #expect(destIssues.isEmpty, "\(destIssues)")
     }
 
     @Test func crashRecoverySkipsAlreadyDeliveredMessage() async throws {
@@ -225,24 +249,12 @@ import GatepostCore
         let source = examinePrologue()
             + [c("a2 UID SEARCH UID 11:*"), s("* SEARCH 10"), s("a2 OK done")]
             + logout("a3")
-        let destination: [ScriptEntry] = [
-            s("* OK ready"),
-            c("a1 EXAMINE \"INBOX\""),
-            s("* 3 EXISTS"),
-            s("* OK [UIDVALIDITY 55] ok"),
-            s("a1 OK [READ-ONLY] EXAMINE completed"),
-            c("a2 UID SEARCH ALL"),
-            s("* SEARCH 1 2 3"),
-            s("a2 OK done"),
-            c("a3 UID FETCH 1,2,3 \(Self.summaryAttributes)"),
-            s("* 1 FETCH (UID 1 ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL \"<old@example.com>\"))"),
-            s("* 2 FETCH (UID 2 ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL \"<older@example.com>\"))"),
-            s("* 3 FETCH (UID 3 ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL \"<s1a@example.com>\"))"),
-            s("a3 OK done"),
-        ] + logout("a4")
+        let mail = tempMailStore()
+        try seed(mail, messageIDs: [
+            "<old@example.com>", "<older@example.com>", "<s1a@example.com>",
+        ])
 
-        let (engine, sourceTransport, destTransport) = makeEngine(
-            source: source, destination: destination, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: mail, store: store)
         let outcome = await engine.runCycle()
 
         // Delivered before the crash: advance past it, never re-APPEND.
@@ -252,10 +264,9 @@ import GatepostCore
         #expect(state?.lastMirroredUID == 10)
         #expect(state?.inFlight.isEmpty == true)
         #expect(state?.recentMessageIDs.contains("<s1a@example.com>") == true)
+        #expect(try mail.uidSearch("ALL").count == 3)
         let sourceIssues = await sourceTransport.issues()
-        let destIssues = await destTransport!.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
-        #expect(destIssues.isEmpty, "\(destIssues)")
     }
 
     @Test func crashRecoveryReMirrorsUndeliveredMessage() async throws {
@@ -273,34 +284,19 @@ import GatepostCore
                s("a3 OK done")]
             + bodyFetch(uid: 10, sizeTag: "a4", bodyTag: "a5", bytes: eml1)
             + logout("a6")
-        let destination: [ScriptEntry] = [
-            s("* OK ready"),
-            c("a1 EXAMINE \"INBOX\""),
-            s("* 1 EXISTS"),
-            s("* OK [UIDVALIDITY 55] ok"),
-            s("a1 OK [READ-ONLY] EXAMINE completed"),
-            c("a2 UID SEARCH ALL"),
-            s("* SEARCH 1"),
-            s("a2 OK done"),
-            c("a3 UID FETCH 1 \(Self.summaryAttributes)"),
-            s("* 1 FETCH (UID 1 ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL \"<other@example.com>\"))"),
-            s("a3 OK done"),
-        ]
-            + appendExchange(tag: "a4", message: built1.data, internalDate: Self.internalDate,
-                             reply: "OK done")
-            + logout("a5")
+        let mail = tempMailStore()
+        try seed(mail, messageIDs: ["<other@example.com>"])
 
-        let (engine, sourceTransport, destTransport) = makeEngine(
-            source: source, destination: destination, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: mail, store: store)
         let outcome = await engine.runCycle()
 
-        // Not delivered before the crash: exactly one APPEND, no gap.
+        // Not delivered before the crash: exactly one new copy, no gap.
         #expect(outcome.mirrored == 1)
         #expect(store.load()?.lastMirroredUID == 10)
+        #expect(try mail.uidSearch("ALL") == [1, 2])
+        #expect(mail.messageData(uid: 2) == built1.data)
         let sourceIssues = await sourceTransport.issues()
-        let destIssues = await destTransport!.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
-        #expect(destIssues.isEmpty, "\(destIssues)")
     }
 
     @Test func uidValidityResetAppendsNoticeOnly() async throws {
@@ -309,40 +305,19 @@ import GatepostCore
             uidValidity: 6, lastMirroredUID: 9, recentMessageIDs: ["<s1a@example.com>"]))
 
         let source = examinePrologue(uidValidity: 7) + logout("a2")
-        // The notice carries a fresh Date/Message-ID, so byte-matching is
-        // impossible — record frames instead and assert on content.
-        let destTransport = InMemoryTransport(chunks: [
-            Data("* OK ready\r\n".utf8),
-            Data("+ go\r\n".utf8),
-            Data("a1 OK done\r\n".utf8),
-            Data("* BYE\r\na2 OK bye\r\n".utf8),
-        ])
+        let mail = tempMailStore()
 
-        let store2 = store
-        let sourceTransport = ScriptedTransport(entries: source)
-        let deps = MirrorEngine.Dependencies(
-            sourceSession: {
-                let client = IMAPClient(transport: sourceTransport)
-                try await client.connect()
-                return client
-            },
-            destinationSession: {
-                let client = IMAPClient(transport: destTransport)
-                try await client.connect()
-                return client
-            },
-            destinationAddress: "safe@example.com",
-            state: store2,
-            attribution: AddressAttribution(mainAddress: "akash@example.com"))
-        let outcome = await MirrorEngine(dependencies: deps).runCycle()
+        let (engine, sourceTransport) = makeEngine(source: source, destination: mail, store: store)
+        let outcome = await engine.runCycle()
 
         #expect(outcome.haltError == nil)
         let state = store.load()
         #expect(state?.uidValidity == 7)
         #expect(state?.lastMirroredUID == 11)
-        let sent = await destTransport.sentFrames().map { String(decoding: $0, as: UTF8.self) }
-        #expect(sent.contains { $0.contains("APPEND \"INBOX\"") })
-        #expect(sent.contains { $0.contains("mailbox history was reset") })
+        // Exactly one message: the notice, no mass re-mirror.
+        #expect(try mail.uidSearch("ALL") == [1])
+        let notice = String(decoding: mail.messageData(uid: 1) ?? Data(), as: UTF8.self)
+        #expect(notice.contains("mailbox history was reset"))
         let sourceIssues = await sourceTransport.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
     }
@@ -351,7 +326,6 @@ import GatepostCore
         let store = tempStore()
         try store.save(MirrorState(uidValidity: 7, lastMirroredUID: 9))
         let eml1 = try eml("mirror-main.eml")
-        let built1 = try built("mirror-main.eml", uid: 10)
         let stub = MirrorMessageBuilder().stub(
             reason: .appendFailed, summary: summary(uid: 10),
             mailbox: "INBOX", uidValidity: 7, uid: 10)
@@ -363,16 +337,10 @@ import GatepostCore
                s("a3 OK done")]
             + bodyFetch(uid: 10, sizeTag: "a4", bodyTag: "a5", bytes: eml1)
             + logout("a6")
-        let destination = [s("* OK ready")]
-            + appendExchange(tag: "a1", message: built1.data, internalDate: Self.internalDate,
-                             reply: "NO quota exceeded")
-            + appendExchange(tag: "a2", message: built1.data, internalDate: Self.internalDate,
-                             reply: "NO quota exceeded")
-            + appendExchange(tag: "a3", message: stub.data, internalDate: nil, reply: "OK done")
-            + logout("a4")
+        // Two append failures (initial + retry), then the stub lands.
+        let fake = ScriptedDestination(script: [.fail, .fail, .ok])
 
-        let (engine, sourceTransport, destTransport) = makeEngine(
-            source: source, destination: destination, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: fake, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome.stubs == 1)
@@ -380,19 +348,16 @@ import GatepostCore
         let state = store.load()
         #expect(state?.lastMirroredUID == 10)
         #expect(state?.stubCount == 1)
+        let appended = await fake.appended
+        #expect(appended == [stub.data])
         let sourceIssues = await sourceTransport.issues()
-        let destIssues = await destTransport!.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
-        #expect(destIssues.isEmpty, "\(destIssues)")
     }
 
-    @Test func connectionDropMidAppendHaltsWithJournalIntact() async throws {
+    @Test func persistentAppendFailureHaltsWithJournalIntact() async throws {
         let store = tempStore()
         try store.save(MirrorState(uidValidity: 7, lastMirroredUID: 9))
         let eml1 = try eml("mirror-main.eml")
-        let built1 = try built("mirror-main.eml", uid: 10)
-        let chunks = IMAPCommandEncoder.append(
-            tag: "a1", mailbox: "INBOX", internalDate: Self.internalDate, message: built1.data)
 
         let source = examinePrologue()
             + [c("a2 UID SEARCH UID 10:*"), s("* SEARCH 10"), s("a2 OK done")]
@@ -401,20 +366,14 @@ import GatepostCore
                s("a3 OK done")]
             + bodyFetch(uid: 10, sizeTag: "a4", bodyTag: "a5", bytes: eml1)
             + logout("a6")
-        let destination: [ScriptEntry] = [
-            s("* OK ready"),
-            .expectClient(chunks[0]),
-            s("+ go"),
-            .expectClient(chunks[1]),
-            .drop,
-        ]
+        // Initial, retry, AND the stub all fail — nothing left to try.
+        let fake = ScriptedDestination(script: [.fail, .fail, .fail])
 
-        let (engine, sourceTransport, _) = makeEngine(
-            source: source, destination: destination, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: fake, store: store)
         let outcome = await engine.runCycle()
 
         // Halt: watermark frozen, journal kept so the next cycle dedups —
-        // the APPEND may have landed server-side before the drop.
+        // the append may have half-landed before the failure.
         #expect(outcome.haltError != nil)
         let state = store.load()
         #expect(state?.lastMirroredUID == 9)
@@ -438,7 +397,7 @@ import GatepostCore
                s("a3 OK done")]
             + logout("a4")
 
-        let (engine, sourceTransport, _) = makeEngine(source: source, destination: nil, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: nil, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome.skipped == 1)
@@ -460,7 +419,7 @@ import GatepostCore
                s("a3 OK done")]
             + logout("a4")
 
-        let (engine, sourceTransport, _) = makeEngine(source: source, destination: nil, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: nil, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome.skipped == 1)
@@ -487,24 +446,20 @@ import GatepostCore
             + bodyFetch(uid: 10, sizeTag: "a4", bodyTag: "a5", bytes: eml1)
             + bodyFetch(uid: 11, sizeTag: "a6", bodyTag: "a7", bytes: eml2)
             + logout("a8")
-        let destination = [s("* OK ready")]
-            + appendExchange(tag: "a1", message: built1.data, internalDate: Self.internalDate,
-                             reply: "OK done")
-            + appendExchange(tag: "a2", message: built2.data, internalDate: Self.internalDate,
-                             reply: "OK done")
-            + logout("a3")
+        let mail = tempMailStore()
 
-        let (engine, sourceTransport, destTransport) = makeEngine(
-            source: source, destination: destination, store: store, batchLimit: 2)
+        let (engine, sourceTransport) = makeEngine(
+            source: source, destination: mail, store: store, batchLimit: 2)
         let outcome = await engine.runCycle()
 
         // 12 and 13 wait for the next cycle.
         #expect(outcome.mirrored == 2)
         #expect(store.load()?.lastMirroredUID == 11)
+        #expect(try mail.uidSearch("ALL") == [1, 2])
+        #expect(mail.messageData(uid: 1) == built1.data)
+        #expect(mail.messageData(uid: 2) == built2.data)
         let sourceIssues = await sourceTransport.issues()
-        let destIssues = await destTransport!.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
-        #expect(destIssues.isEmpty, "\(destIssues)")
     }
 
     @Test func oversizeMessageBecomesStubWithoutBodyFetch() async throws {
@@ -526,30 +481,26 @@ import GatepostCore
                s("* 1 FETCH (UID 10 RFC822.SIZE 20000000)"),
                s("a4 OK done")]
             + logout("a5")
-        let destination = [s("* OK ready")]
-            + appendExchange(tag: "a1", message: stub.data, internalDate: Self.internalDate,
-                             reply: "OK done")
-            + logout("a2")
+        let mail = tempMailStore()
 
-        let (engine, sourceTransport, destTransport) = makeEngine(
-            source: source, destination: destination, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: mail, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome.stubs == 1)
         #expect(outcome.haltError == nil)
         #expect(store.load()?.stubCount == 1)
         #expect(store.load()?.lastMirroredUID == 10)
+        #expect(try mail.uidSearch("ALL") == [1])
+        #expect(mail.messageData(uid: 1) == stub.data)
         let sourceIssues = await sourceTransport.issues()
-        let destIssues = await destTransport!.issues()
         #expect(sourceIssues.isEmpty, "\(sourceIssues)")
-        #expect(destIssues.isEmpty, "\(destIssues)")
     }
 
     @Test func firstRunRecordsBaselineAndMirrorsNothing() async throws {
         let store = tempStore()
         let source = examinePrologue() + logout("a2")
 
-        let (engine, sourceTransport, _) = makeEngine(source: source, destination: nil, store: store)
+        let (engine, sourceTransport) = makeEngine(source: source, destination: nil, store: store)
         let outcome = await engine.runCycle()
 
         #expect(outcome == MirrorEngine.CycleOutcome())

@@ -23,49 +23,9 @@ struct MirrorSetupView: View {
                 }
             }
 
-            Section("Safe mailbox account") {
-                Text("Create a separate, empty mail account at any provider. MailSentry copies sanitized versions of new inbox mail into it; agents get credentials only to this account and can never read your real mailbox.")
+            Section("Safe mailbox") {
+                Text("The safe mailbox lives on this Mac. MailSentry stores sanitized copies of new inbox mail in it and serves them to agents on this Mac; agents never get credentials to your real mailbox, and the copies never leave your Mac. No extra account to create.")
                     .font(.caption).foregroundStyle(.secondary)
-
-                LabeledFormField(
-                    label: "Email address", placeholder: "you.mirror@example.com",
-                    text: $model.destinationEmail)
-                    .onChange(of: model.destinationEmail) { _, _ in model.applyPreset() }
-                if let hint = model.destinationAppPasswordHint {
-                    Text("Get an app password: \(hint)")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if let error = model.destinationError {
-                    Text(error).font(.caption).foregroundStyle(.orange)
-                }
-                LabeledFormField(
-                    label: "App-specific password", placeholder: "xxxx-xxxx-xxxx-xxxx",
-                    text: $model.destinationPassword, secure: true)
-                DisclosureGroup("Server settings") {
-                    Text("Filled in automatically for common providers. Only IMAP is needed — the mirror never sends.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 12) {
-                        LabeledFormField(
-                            label: "IMAP server", placeholder: "imap.example.com",
-                            text: $model.destinationIMAPHost)
-                        LabeledFormField(
-                            label: "Port", placeholder: "993", text: $model.destinationIMAPPort)
-                            .frame(width: 80)
-                    }
-                }
-                HStack {
-                    Button("Save to Keychain") { model.saveDestination() }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!model.canSave)
-                    Button(model.checking ? "Testing…" : "Test Connection") {
-                        model.testConnection()
-                    }
-                    .disabled(!model.destinationConfigured || model.checking)
-                }
-                if !model.destinationConfigured {
-                    Text("Save the account first. Test Connection lights up once it's in your keychain.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
                 if let status = model.statusMessage {
                     Text(status).font(.caption).textSelection(.enabled)
                 }
@@ -112,7 +72,7 @@ struct MirrorSetupView: View {
                     set: { model.setEnabled($0) }))
                     .disabled(!model.canEnable && !model.enabled)
                 if !model.canEnable && !model.enabled {
-                    Text("Save the safe mailbox account above first.")
+                    Text("Set up the gateway mail account first — the mirror copies new mail from it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if model.registration == .requiresApproval {

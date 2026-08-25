@@ -113,29 +113,6 @@ public actor IMAPClient {
         }
     }
 
-    /// Uploads one complete message. Used by the mirror; the read path never
-    /// calls this. `internalDate` is validated-or-omitted by the encoder.
-    public func append(mailbox: String, message: Data, internalDate: String? = nil) async throws
-        -> AppendResult
-    {
-        let validated = internalDate.flatMap(IMAPCommandEncoder.validatedInternalDate)
-        let result = try await run(
-            IMAPCommandEncoder.append(
-                tag: nextTag(), mailbox: mailbox, internalDate: validated, message: message))
-        guard result.status == .ok else {
-            throw IMAPError(kind: .commandFailed, message: "APPEND failed", serverText: result.text)
-        }
-        // UIDPLUS servers report [APPENDUID uidvalidity uid] in the tagged OK.
-        if let open = result.text.range(of: "[APPENDUID "),
-           let close = result.text.range(of: "]", range: open.upperBound..<result.text.endIndex) {
-            let parts = result.text[open.upperBound..<close.lowerBound].split(separator: " ")
-            if parts.count == 2, let validity = Int(parts[0]), let uid = Int(parts[1]) {
-                return AppendResult(uidValidity: validity, uid: uid)
-            }
-        }
-        return AppendResult()
-    }
-
     public func fetchBody(uid: Int) async throws -> Data {
         // Size gate first: never pull a body the scanner would refuse anyway.
         let sizeResult = try await run(

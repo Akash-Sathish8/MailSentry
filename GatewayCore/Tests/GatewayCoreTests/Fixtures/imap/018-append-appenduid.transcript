@@ -1,9 +1,0 @@
-# UIDPLUS server reports the assigned uid; INTERNALDATE argument passes validation.
-S: * OK test server ready
-C: a1 APPEND "Safe" "24-Aug-2026 09:00:05 +0000" {18}
-S: + go ahead
-C: Subject: t
-C:
-C: hi
-C:
-S: a1 OK [APPENDUID 99 501] Append completed

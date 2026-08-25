@@ -4,21 +4,12 @@ import ServiceManagement
 import GatepostCore
 import GatewayCore
 
-/// State for the Safe Mailbox settings tab: the destination credential slot,
-/// the agent-visibility config, the launchd agent's registration (which IS
-/// the enable switch — one source of truth, no shadow flag), and the mirror's
-/// on-disk cycle state.
+/// State for the Safe Mailbox settings tab: the agent-visibility config, the
+/// launchd agent's registration (which IS the enable switch — one source of
+/// truth, no shadow flag), and the mirror's on-disk cycle state.
 @Observable
 final class MirrorModel {
     static let agentPlistName = "com.akashsathish.mailsentry.mirror.plist"
-
-    // Destination form fields.
-    var destinationEmail = ""
-    var destinationPassword = ""
-    var destinationIMAPHost = ""
-    var destinationIMAPPort = "993"
-    var destinationAppPasswordHint: String?
-    private(set) var destinationConfigured = false
 
     // Agent-visibility config.
     var mainAddress = ""
@@ -29,7 +20,6 @@ final class MirrorModel {
     private(set) var registration: SMAppService.Status = .notRegistered
     private(set) var state: MirrorState?
     var statusMessage: String?
-    var checking = false
 
     private let settings = Settings()
 
@@ -37,19 +27,9 @@ final class MirrorModel {
     /// gone — a state the tab must surface instead of pretending all is well.
     var sourceMissing: Bool { sourceAddress == nil }
 
-    var canSave: Bool {
-        destinationEmail.contains("@") && !destinationPassword.isEmpty
-            && !destinationIMAPHost.isEmpty && UInt16(destinationIMAPPort) != nil
-    }
-
-    var canEnable: Bool {
-        destinationConfigured && !sourceMissing && destinationError == nil
-    }
-
-    var destinationError: String? {
-        guard let sourceAddress, destinationEmail.contains("@") else { return nil }
-        return MirrorConfig.destinationError(source: sourceAddress, destination: destinationEmail)
-    }
+    /// The safe mailbox lives on this Mac — the gateway account is the only
+    /// setup the mirror needs.
+    var canEnable: Bool { !sourceMissing }
 
     var enabled: Bool {
         registration == .enabled || registration == .requiresApproval
@@ -57,72 +37,10 @@ final class MirrorModel {
 
     func refresh() {
         sourceAddress = CredentialStore.load()?.account.emailAddress
-        if let saved = CredentialStore.loadMirrorDestination() {
-            destinationEmail = saved.destination.emailAddress
-            destinationIMAPHost = saved.destination.imapHost
-            destinationIMAPPort = String(saved.destination.imapPort)
-            destinationConfigured = true
-        }
         mainAddress = settings.mirrorMainAddress ?? ""
         aliases = settings.mirrorAliases
         registration = SMAppService.agent(plistName: Self.agentPlistName).status
         state = MirrorStateStore.appGroup()?.load()
-    }
-
-    func applyPreset() {
-        guard let preset = KnownProviders.preset(forEmail: destinationEmail) else {
-            destinationAppPasswordHint = nil
-            return
-        }
-        destinationIMAPHost = preset.imapHost
-        destinationIMAPPort = String(preset.imapPort)
-        destinationAppPasswordHint = preset.appPasswordHint
-    }
-
-    func saveDestination() {
-        guard let sourceAddress else {
-            statusMessage = "Set up the gateway mail account first — the mirror copies from it."
-            return
-        }
-        if let error = MirrorConfig.destinationError(
-            source: sourceAddress, destination: destinationEmail) {
-            statusMessage = error
-            return
-        }
-        guard canSave, let port = UInt16(destinationIMAPPort) else {
-            statusMessage = "Fill in the address, app password, server, and port first."
-            return
-        }
-        do {
-            try CredentialStore.saveMirrorDestination(
-                MirrorDestination(
-                    emailAddress: destinationEmail,
-                    imapHost: destinationIMAPHost, imapPort: port),
-                password: destinationPassword)
-            destinationConfigured = true
-            destinationPassword = ""
-            statusMessage = "Saved to your keychain. Now hit Test Connection."
-        } catch {
-            statusMessage = "Keychain save failed: \(error)"
-        }
-    }
-
-    func testConnection() {
-        checking = true
-        statusMessage = nil
-        Task {
-            guard let json = await HelperProcess.check(arguments: ["--check-mirror"]) else {
-                statusMessage = "Check produced no result. See Console for helper logs."
-                checking = false
-                return
-            }
-            if json["configured"] == "false" {
-                statusMessage = "No saved safe-mailbox account found by the helper."
-            } else {
-                statusMessage = "IMAP: \(json["imap"] ?? "unknown")"
-            }
-            checking = false
-        }
     }
 
     func saveMainAddress() {

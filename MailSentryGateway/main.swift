@@ -157,39 +157,20 @@ func runMirror() async {
         exit(0)
     }
     // Registered-but-unconfigured is a transient setup state; the app derives
-    // and displays it itself (it can read both keychain slots), and the
-    // helper self-heals at the next interval.
+    // and displays it itself (it can read the keychain slot), and the helper
+    // self-heals at the next interval.
     guard let source = CredentialStore.load() else {
         diag("mirror: not configured (no gateway account)")
         exit(0)
     }
-    guard let mirror = CredentialStore.loadMirrorDestination() else {
-        diag("mirror: not configured (no safe-mailbox destination)")
-        exit(0)
-    }
-    guard let stateStore = MirrorStateStore.appGroup() else {
-        diag("mirror: state store unavailable")
-        exit(0)
-    }
-
-    // Runtime guard, independent of setup validation (spec rule): a
-    // destination that IS the source would loop mail into itself. Halt
-    // app-visibly; never mirror.
-    if AddressAttribution.canonical(source.account.emailAddress)
-        == AddressAttribution.canonical(mirror.destination.emailAddress) {
-        var state = stateStore.load() ?? MirrorState()
-        state.lastError =
-            "The safe mailbox is the same account as your mail account. Mirroring is stopped."
-        state.lastCycleAt = Date()
-        try? stateStore.save(state)
-        diag("mirror: halted — source == destination")
+    guard let stateStore = MirrorStateStore.appGroup(),
+          let mailStore = LocalMailStore.appGroup() else {
+        diag("mirror: app group stores unavailable")
         exit(0)
     }
 
     let sourceAccount = source.account
     let sourcePassword = source.password
-    let destination = mirror.destination
-    let destinationPassword = mirror.password
 
     let engine = MirrorEngine(dependencies: .init(
         sourceSession: {
@@ -201,16 +182,8 @@ func runMirror() async {
                 username: sourceAccount.emailAddress, password: sourcePassword)
             return client
         },
-        destinationSession: {
-            let transport = TLSTransport(host: destination.imapHost, port: destination.imapPort)
-            try await transport.start()
-            let client = IMAPClient(transport: transport)
-            try await client.connect()
-            try await client.login(
-                username: destination.emailAddress, password: destinationPassword)
-            return client
-        },
-        destinationAddress: destination.emailAddress,
+        destinationSession: { mailStore },
+        destinationAddress: "notice@mailsentry.local",
         state: stateStore,
         attribution: AddressAttribution.fromSettings(
             defaultMainAddress: sourceAccount.emailAddress),
@@ -225,32 +198,6 @@ func runMirror() async {
     exit(0)
 }
 
-// MARK: - Mirror connection check (--check-mirror)
-
-/// One-shot destination-slot check, spawned by the Safe Mailbox settings
-/// screen the same way --check serves the Gateway screen.
-func runCheckMirror() async {
-    guard let mirror = CredentialStore.loadMirrorDestination() else {
-        emitCheck(["configured": "false"])
-        return
-    }
-    var result: [String: String] = ["configured": "true"]
-    do {
-        let transport = TLSTransport(
-            host: mirror.destination.imapHost, port: mirror.destination.imapPort)
-        try await transport.start()
-        let imap = IMAPClient(transport: transport)
-        try await imap.connect()
-        try await imap.login(
-            username: mirror.destination.emailAddress, password: mirror.password)
-        await imap.logout()
-        result["imap"] = "ok"
-    } catch {
-        result["imap"] = "error: \(error)"
-    }
-    emitCheck(result)
-}
-
 // MARK: - Dispatch
 
 let mirrorMode = CommandLine.arguments.contains("--mirror")
@@ -258,8 +205,6 @@ let mirrorMode = CommandLine.arguments.contains("--mirror")
 
 if mirrorMode {
     await runMirror()
-} else if CommandLine.arguments.contains("--check-mirror") {
-    await runCheckMirror()
 } else if CommandLine.arguments.contains("--check") {
     await runCheck()
 } else {

@@ -1,6 +1,6 @@
 # Phase 3 — Agent-Safe Mailbox (on-device mirror)
 
-Status: **M0–M5 code complete, 2026-08-25** (M0 verdict PASS from launchd; M4 runtime + M5 Safe Mailbox settings tab, main-window halt banner, mirror activity log viewer). Next: M5 live smoke with a real destination account, then M6 hardening + soak. Ships in the same initial App Store submission as the detector and gateway (owner decision: one complete product; target early-mid Oct).
+Status: **M0–M5 complete; owner decision 2026-08-25 supersedes separate-account mode — the safe mailbox is now LOCAL (M7, in progress): sanitized copies stored on this Mac, served to agents over a localhost-only IMAP server with app-generated credentials. External-destination code removed in M7b; git history preserves it. Full M7 spec lands with M7g.**
 
 Deviations recorded during M2/M3 (both strengthen or simplify; spec wording above is authoritative otherwise):
 - Preserved headers are stripped of invisible scalars, not just control characters. Detectors scan text leaves only, so a zero-width payload in a preserved Subject would otherwise reach agents undetected. Subjects are RFC 2047-decoded before the strip so encoded words can't smuggle invisibles past it.
