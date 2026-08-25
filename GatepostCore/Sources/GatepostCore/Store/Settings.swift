@@ -114,4 +114,26 @@ public struct Settings: Sendable {
     public func setMirrorAliases(_ aliases: [String]) {
         defaults.set(aliases, forKey: Self.mirrorAliasesKey)
     }
+
+    // MARK: - Local safe-mailbox server
+
+    public static let mirrorLocalPortKey = "mirror.localPort"
+    public static let mirrorLocalPortDefault: UInt16 = 1143
+
+    /// Port the local safe-mailbox IMAP server listens on (127.0.0.1 only).
+    /// Not a secret — the credential is; UserDefaults keeps it readable by
+    /// the app and both helper modes.
+    public var mirrorLocalPort: UInt16 {
+        let stored = defaults.integer(forKey: Self.mirrorLocalPortKey)
+        guard stored > 0, stored <= 65535 else { return Self.mirrorLocalPortDefault }
+        return UInt16(stored)
+    }
+
+    public func setMirrorLocalPort(_ port: UInt16?) {
+        if let port {
+            defaults.set(Int(port), forKey: Self.mirrorLocalPortKey)
+        } else {
+            defaults.removeObject(forKey: Self.mirrorLocalPortKey)
+        }
+    }
 }

@@ -1,10 +1,14 @@
 // MailSentryGateway — thin adapter over GatewayCore (no logic lives here).
 //
 // Modes:
-//   (default)  serve the MCP gateway over stdio (launched by the MCP client)
-//   --check    one-shot connection check; JSON result on stdout (spawned by
-//              the companion app's setup screen so the app never needs a
-//              network entitlement)
+//   (default)       serve the MCP gateway over stdio (launched by the MCP client)
+//   mirror          one safe-mailbox mirror cycle, then exit (launchd, 60 s)
+//   imapd           long-running localhost IMAP server for the safe mailbox
+//                   (launchd, KeepAlive)
+//   --check         one-shot gateway-account check; JSON on stdout (spawned by
+//                   the companion app's setup screens so the app never needs a
+//                   network entitlement)
+//   --check-local   one-shot health check of the running imapd
 //
 // Shape validated by the G1 probe (2026-08-24, findings in
 // docs/phase2-gateway.md): a Claude-Desktop-launched sandboxed helper reaches
@@ -217,7 +221,7 @@ func runIMAPD() async {
         exit(0)
     }
 
-    let port: UInt16 = 1143
+    let port = Settings().mirrorLocalPort
     let listener = TCPServerListener(
         configuration: .init(port: port),
         onConnection: { transport in
@@ -264,6 +268,33 @@ func runIMAPD() async {
     }
 }
 
+// MARK: - Local server check (--check-local)
+
+/// One-shot health check of the running imapd, spawned by the Safe Mailbox
+/// settings screen: dials 127.0.0.1, logs in with the stored credentials,
+/// EXAMINEs INBOX. Same JSON contract as --check.
+func runCheckLocal() async {
+    guard let credentials = CredentialStore.loadLocalIMAP() else {
+        emitCheck(["configured": "false"])
+        return
+    }
+    var result: [String: String] = ["configured": "true"]
+    do {
+        let transport = TCPTransport(host: "127.0.0.1", port: Settings().mirrorLocalPort)
+        try await transport.start(timeoutSeconds: 5)
+        let imap = IMAPClient(transport: transport)
+        try await imap.connect()
+        try await imap.login(username: credentials.username, password: credentials.password)
+        let mailbox = try await imap.examine("INBOX")
+        await imap.logout()
+        result["imap"] = "ok"
+        result["messages"] = String(mailbox.exists ?? 0)
+    } catch {
+        result["imap"] = "error: \(error)"
+    }
+    emitCheck(result)
+}
+
 // MARK: - Dispatch
 
 let mirrorMode = CommandLine.arguments.contains("--mirror")
@@ -275,6 +306,8 @@ if mirrorMode {
     await runMirror()
 } else if imapdMode {
     await runIMAPD()
+} else if CommandLine.arguments.contains("--check-local") {
+    await runCheckLocal()
 } else if CommandLine.arguments.contains("--check") {
     await runCheck()
 } else {
