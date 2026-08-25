@@ -56,8 +56,20 @@ func runGateway() async {
             attribution: attribution)
 
         if let queue = context.queue {
+            // The executor dials its own IMAP session per action — sharing
+            // the tool-call client would let a concurrent tool's EXAMINE
+            // retarget an approved mutation (actor reentrancy).
             let executor = ActionExecutor(dependencies: .init(
-                queue: queue, policy: policy, identity: identity, imap: imap,
+                queue: queue, policy: policy, identity: identity,
+                imapSession: {
+                    let transport = TLSTransport(host: account.imapHost, port: account.imapPort)
+                    try await transport.start()
+                    let session = IMAPClient(transport: transport)
+                    try await session.connect()
+                    try await session.login(
+                        username: account.emailAddress, password: credentials.password)
+                    return session
+                },
                 rateLimiter: context.rateLimiter, activity: context.activity,
                 smtpSend: { bytes, from, to in
                     let smtpTransport = TLSTransport(host: account.smtpHost, port: account.smtpPort)

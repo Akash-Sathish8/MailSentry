@@ -278,11 +278,14 @@ struct GatewaySetupView: View {
                 process.arguments = ["--check"]
                 let stdout = Pipe()
                 process.standardOutput = stdout
-                process.standardError = Pipe()
+                // Discard stderr instead of piping it: an unread pipe fills
+                // and deadlocks a chatty child. Read stdout to EOF before
+                // waiting for exit for the same reason.
+                process.standardError = FileHandle.nullDevice
                 do {
                     try process.run()
-                    process.waitUntilExit()
                     let data = stdout.fileHandleForReading.readDataToEndOfFile()
+                    process.waitUntilExit()
                     guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: String]
                     else {
                         continuation.resume(returning: "Check produced no result. See Console for helper logs.")

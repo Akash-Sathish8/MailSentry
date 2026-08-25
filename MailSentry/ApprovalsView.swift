@@ -119,6 +119,19 @@ private struct HistoryRow: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary)
+    }
+
+    private var accessibilitySummary: String {
+        var parts = [
+            "\(action.kind.name) action",
+            action.status.rawValue,
+            action.createdAt.formatted(date: .abbreviated, time: .shortened),
+        ]
+        if let reason = action.denialReason { parts.append("Denied automatically: \(reason)") }
+        if let reason = action.failureReason { parts.append("Failed: \(reason)") }
+        return parts.joined(separator: ", ")
     }
 
     private var statusColor: Color {

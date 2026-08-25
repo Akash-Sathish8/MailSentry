@@ -48,6 +48,7 @@ struct ActivityView: View {
                     }
                     TableColumn("Verdict") { entry in
                         Text(entry.verdictTier ?? "-")
+                            .accessibilityLabel(entry.verdictTier ?? "No verdict")
                     }
                     .width(70)
                     TableColumn("Outcome") { entry in

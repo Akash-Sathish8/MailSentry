@@ -49,3 +49,18 @@ M0 spec + launchd probe (this doc; probe from the launchd-spawned context — G1
 ## M0 probe findings
 
 _Pending: register the agent, approve in System Settings, collect results here. Gate: no M4+ until keychain/app group/TLS all pass from the launchd context._
+
+## M6 soak checklist (submission gate, together with the phase 2 G8 soak)
+
+Multi-day, real accounts, mirror enabled, results recorded here before submission. Watch
+`mirror-activity.log` via the app's Activity tab (Mirror log).
+
+- [ ] Normal flow: inbound mail to the main address appears sanitized in the safe mailbox ≤60 s; threading headers preserved (reply from an agent to a mirrored message threads correctly in the real mailbox).
+- [ ] Privacy: mail to a plus-alias and a BCC'd message never appear in the safe mailbox; kept-private counts increment; nothing about them (sender/subject) in the activity log.
+- [ ] Oversize: a >15 MB message arrives as an honest stub, watermark advances.
+- [ ] Sleep/wake: close the lid mid-hour; cycles resume after wake with no gap and no duplicate beyond the designed duplicate-not-gap window.
+- [ ] Network drop mid-cycle: disconnect Wi-Fi during a cycle; halt or clean retry, `lastError` (if any) surfaces in Settings + main-window banner, clears on the next good cycle.
+- [ ] Crash recovery: `kill -9` the helper between journal write and APPEND (or simulate via a long cycle); next cycle dedups against the destination — duplicate-not-gap holds.
+- [ ] Overlap guard: a slow cycle plus the 60 s interval never produces two concurrent cycles (flock; check the activity log for interleaved cycles).
+- [ ] Misconfiguration: point destination at the source account via keychain edit → mirroring halts with the app-visible error; fixing config clears it.
+- [ ] Provider throttling: a burst of 60+ new messages drains in batches of ≤50/cycle with no halt.

@@ -1,0 +1,158 @@
+# App Store metadata — MailSentry 1.0
+
+Everything App Store Connect needs, drafted under the CLAUDE.md precision rules. Copy from
+here verbatim; do not improvise claims in Connect. Items marked **[OWNER]** need Akash's
+input or an action outside this repo.
+
+## Identity
+
+- **Name:** MailSentry
+- **Subtitle** (30 chars max): `Hidden-text scanner for Mail`
+- **Category:** Utilities
+- **Price:** Free **[OWNER — confirm]**
+- **Copyright:** © 2026 Akash Sathish (set in project; Connect field should match)
+- **Version:** 1.0
+
+## Description
+
+> Email is untrusted input to AI systems. MailSentry detects hidden AI-directed
+> instructions in newly downloaded Apple Mail messages, explains the evidence, and can
+> quarantine them — entirely on-device.
+>
+> Attackers hide instructions in email where people can't see them but AI assistants can:
+> invisible Unicode characters, CSS-hidden text, HTML comments, and oversized metadata.
+> MailSentry's Mail extension scans each new message Apple Mail processes after you enable
+> it, flags what it finds directly in your inbox, and shows you the exact hidden content as
+> evidence — highlighted, with the detector and confidence level that produced it.
+>
+> WHAT IT DETECTS
+> • Invisible Unicode characters (zero-width runs)
+> • Text hidden with CSS (display:none, zero-size, off-screen)
+> • Instruction-length HTML comments
+> • Abnormally long alt/title/aria attributes
+> • Model-directed phrasing ("ignore previous instructions") — experimental, clearly labeled
+>
+> FOR AI AGENT USERS
+> Connect AI agents (like Claude) through MailSentry's local gateway instead of handing
+> them your mailbox password. Agents read your mail with hidden content already removed,
+> and every action they request — sending, moving, flagging — waits for your explicit
+> approval, with rate limits even after you approve. You can also enable the Safe Mailbox:
+> MailSentry continuously copies sanitized versions of new inbox mail into a separate,
+> low-privilege account you create, so any agent, in any app, can read the sanitized copies
+> without ever holding credentials to your real mailbox.
+>
+> HONEST LIMITS
+> • The Mail extension scans new messages processed by Apple Mail after you enable it — it
+>   cannot scan your existing inbox, and it is not a firewall: apps holding their own mail
+>   credentials read your mail directly, outside MailSentry's control.
+> • Detection scanning happens on your Mac. Safe Mailbox copies are stored in your own
+>   mail provider account; MailSentry operates no servers and receives nothing.
+> • Quarantine is best-effort (moves flagged mail to Junk); sanitized does not mean
+>   trustworthy — instructions written in visible text pass through.
+> • Nothing is collected: no analytics, no accounts, and the Mail extension has no network
+>   access at all.
+
+Banned phrasings — never use in any Connect field: "firewall", "every incoming email",
+"blocks AI agents", "military-grade"/"bulletproof", and never "entirely on-device" in a
+sentence that covers the Safe Mailbox.
+
+## Keywords (100 chars max)
+
+`email,security,prompt injection,AI,agent,hidden text,phishing,mail extension,MCP,privacy`
+(96 chars — verify in Connect, commas count.)
+
+## URLs
+
+- **Support URL:** **[OWNER — GitHub repo issues page works: https://github.com/Akash-Sathish8/MailSentry/issues if the repo is made public, else a GitHub Pages site]**
+- **Privacy Policy URL:** **[OWNER — host the policy below, e.g. GitHub Pages]**
+- **Marketing URL** (optional): none needed for 1.0
+
+## Privacy
+
+- **Privacy label:** Data Not Collected (truthful: no analytics SDK, nothing reaches the
+  developer; extension has no network entitlement; helper's network use is solely the
+  user's own IMAP/SMTP servers with user-supplied credentials stored in the local keychain).
+- **Privacy policy text** (host at the URL above):
+
+> **MailSentry Privacy Policy**
+>
+> MailSentry does not collect, transmit, or receive any data. There are no analytics, no
+> accounts, and no servers operated by the developer.
+>
+> Message scanning happens on your Mac. The Mail extension has no network access by
+> construction (it holds no network entitlement). Short, sanitized evidence excerpts of
+> flagged content are stored on your Mac in the app's private container — never full
+> message bodies — and you can erase them at any time in Settings.
+>
+> If you set up the agent gateway or the Safe Mailbox, your mail credentials are stored
+> only in the macOS keychain on your Mac and are used only to connect directly to your own
+> mail provider. Safe Mailbox copies are stored in the mail account you designate at your
+> own provider. Nothing is ever sent to the developer.
+>
+> Contact: akakash.sathish@gmail.com **[OWNER — confirm contact address]**
+
+## Export compliance
+
+`ITSAppUsesNonExemptEncryption = NO` is set in the project (standard TLS only, exempt).
+Answer "No" to the non-exempt encryption question at upload.
+
+## Screenshots (1280×800 or 2880×1800; shot list in capture order)
+
+Seed real-looking data first (send test messages with payloads; run one gateway session).
+
+1. **Evidence view** — the centerpiece. A flagged message open in the detail pane: hidden
+   span highlighted, detector name, confidence badge, raw MIME disclosure collapsed.
+2. **Findings list** — several findings with red/orange dots, status banner "Active".
+3. **Message flagged in Apple Mail** — Mail inbox with the red background/flag applied.
+4. **Approvals tab** — one pending send with full body visible + Approve/Deny, plus history.
+5. **Gateway settings** — account form + MCP config snippet (redact real address).
+6. **Safe Mailbox settings** — destination configured, status section populated with
+   mirrored/kept-private counts.
+7. **Onboarding threat screen** — the "Email is untrusted input to AI systems" explainer.
+
+## App Review notes (paste into the Review Notes field)
+
+> MailSentry has three cooperating pieces, all in this one app:
+>
+> 1. A Mail extension (MEMessageActionHandler) that scans new messages Apple Mail
+>    downloads and flags ones containing hidden text aimed at AI assistants. It is
+>    sandboxed with NO network entitlement — it cannot phone home by construction.
+> 2. A companion app that shows the evidence for each finding.
+> 3. An embedded helper (Contents/Helpers) used two ways, both optional and user-configured:
+>    an MCP stdio server that AI agent apps (e.g. Claude Desktop) launch so agents read
+>    sanitized mail and need the user's approval in-app for every send/move/flag action;
+>    and a background LaunchAgent (SMAppService, user-approvable in System Settings →
+>    Login Items, embedded plist in Contents/Library/LaunchAgents) that every 60 seconds
+>    copies sanitized versions of new inbox mail into a second, low-privilege mail account
+>    the user creates ("Safe Mailbox") so AI tools never need real mailbox credentials.
+>
+> Why the app asks for mail credentials: the helper connects directly to the user's own
+> IMAP/SMTP servers (TLS, ports 993/465) using an app-specific password the user creates.
+> Credentials are stored only in the keychain (shared access group between app and helper),
+> never in files, never transmitted anywhere except the user's own mail server. No
+> developer servers exist; the privacy label "Data Not Collected" is accurate because
+> nothing ever reaches the developer.
+>
+> To test the Mail extension: add any IMAP account to Apple Mail, then Mail → Settings →
+> Extensions → enable MailSentry. Use the app's onboarding "Create Test Message" button to
+> send yourself a benign message containing hidden zero-width characters; when Mail
+> downloads it, it is flagged and appears in the app's Findings list.
+>
+> To test the gateway/Safe Mailbox (optional): Settings → Gateway, enter an IMAP account
+> and app password. A demo account is provided below.
+>
+> Demo account for review: **[OWNER — create a throwaway IMAP account + app password
+> before submission and paste credentials here]**
+> Demo video: **[OWNER — optional but recommended; record the test-message flow]**
+
+## Submission checklist (Connect side)
+
+- [ ] App record created (bundle id com.akashsathish.mailsentry)
+- [ ] Description / subtitle / keywords pasted from this doc
+- [ ] Support + privacy policy URLs live **[OWNER]**
+- [ ] Privacy label: Data Not Collected
+- [ ] Screenshots uploaded (list above)
+- [ ] Review notes + demo account pasted **[OWNER]**
+- [ ] Export compliance: No
+- [ ] Pricing: set **[OWNER]**
+- [ ] Build uploaded from Xcode Organizer (Release, all targets 1.0/1)
