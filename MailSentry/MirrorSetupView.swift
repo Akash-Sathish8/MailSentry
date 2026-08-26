@@ -66,6 +66,16 @@ struct MirrorSetupView: View {
                         .font(.callout)
                         .accessibilityLabel("Safe mailbox server error: \(error)")
                     }
+                    if model.serverDead {
+                        Label {
+                            Text("Safe mailbox server is not running. Check Login Items, or turn mirroring off and on.")
+                                .foregroundStyle(.red)
+                        } icon: {
+                            Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
+                        }
+                        .font(.callout)
+                        .accessibilityLabel("Safe mailbox server is not running")
+                    }
                 }
                 if let status = model.statusMessage {
                     Text(status).font(.caption).textSelection(.enabled)
@@ -77,6 +87,16 @@ struct MirrorSetupView: View {
                     get: { model.enabled },
                     set: { model.setEnabled($0) }))
                     .disabled(!model.canEnable && !model.enabled)
+                if let error = model.toggleError {
+                    Label {
+                        Text(error).foregroundStyle(.red)
+                    } icon: {
+                        Image(systemName: "exclamationmark.octagon.fill")
+                            .foregroundStyle(.red)
+                    }
+                    .font(.caption)
+                    .accessibilityLabel(error)
+                }
                 if !model.canEnable && !model.enabled {
                     Text("Set up the gateway mail account first. The mirror copies new mail from it.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -129,7 +149,18 @@ struct MirrorSetupView: View {
             }
 
             Section("Status") {
-                if let error = model.state?.lastError {
+                if model.cycleStale {
+                    Label {
+                        Text("No recent mirror cycle. The mirror runs every minute while this Mac is awake. Check Login Items.")
+                            .foregroundStyle(.orange)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    .font(.callout)
+                    .accessibilityLabel("No recent mirror cycle")
+                }
+                if let error = model.displayedMirrorError {
                     Label {
                         Text("Mirroring is stopped: \(error)")
                             .foregroundStyle(.red)
@@ -168,6 +199,13 @@ struct MirrorSetupView: View {
         }
         .formStyle(.grouped)
         .onAppear { model.refresh() }
+        .task {
+            // The liveness probes only matter while someone is looking.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                model.refresh()
+            }
+        }
     }
 
     private func connectionRow(_ label: String, _ value: String) -> some View {

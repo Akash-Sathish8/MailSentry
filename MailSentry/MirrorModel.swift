@@ -25,10 +25,14 @@ final class MirrorModel {
     private(set) var serverState: LocalServerState?
     private(set) var localCredentials: LocalIMAPCredentials?
     private(set) var localPort: UInt16 = Settings.mirrorLocalPortDefault
+    private(set) var serverDead = false
+    private(set) var cycleStale = false
     var statusMessage: String?
+    var toggleError: String?
     var checking = false
 
     private let settings = Settings()
+    private var enabledAt: Date?
 
     /// The gateway (source) account address; nil when the gateway slot is
     /// gone — a state the tab must surface instead of pretending all is well.
@@ -56,6 +60,45 @@ final class MirrorModel {
         serverState = LocalServerStateStore.appGroup()?.load()
         localCredentials = CredentialStore.loadLocalIMAP()
         localPort = settings.mirrorLocalPort
+        refreshLiveness()
+    }
+
+    /// The state files alone can lie: a crashed process leaves its pid and
+    /// timestamps behind, and a launchd agent that never spawns writes
+    /// nothing at all. Probe the pid and the cycle recency directly.
+    private func refreshLiveness() {
+        serverDead = false
+        if imapdRegistration == .enabled, let pid = serverState?.pid {
+            // Fresh startedAt = the instance may still be coming up after an
+            // enable or KeepAlive restart; don't flash a false warning.
+            let fresh = serverState?.startedAt.map { Date().timeIntervalSince($0) < 30 } ?? false
+            if !fresh, kill(pid_t(pid), 0) == -1, errno == ESRCH {
+                serverDead = true
+            }
+        }
+        var lastSign = state?.lastCycleAt
+        if let dir = AppGroup.gatewayDirectory,
+           let data = try? Data(contentsOf: dir.appendingPathComponent("mirror-last-launch.json")),
+           let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+           let at = dict["at"].flatMap({ ISO8601DateFormatter().date(from: $0) }) {
+            lastSign = max(lastSign ?? .distantPast, at)
+        }
+        cycleStale = false
+        if registration == .enabled, displayedMirrorError == nil {
+            let grace = enabledAt.map { Date().timeIntervalSince($0) < 180 } ?? false
+            if !grace, Date().timeIntervalSince(lastSign ?? .distantPast) > 180 {
+                cycleStale = true
+            }
+        }
+    }
+
+    /// The helper flags credentials it cannot read; when the app cannot read
+    /// them either this is plain not-set-up, which has its own prompt — not a
+    /// fault worth a red banner.
+    var displayedMirrorError: String? {
+        guard let error = state?.lastError else { return nil }
+        if sourceMissing, error.contains("credentials unreadable") { return nil }
+        return error
     }
 
     func copyToPasteboard(_ value: String) {
@@ -124,6 +167,7 @@ final class MirrorModel {
     /// (server) are one feature to the user. First enable generates the
     /// agent credentials.
     func setEnabled(_ enable: Bool) {
+        if enable { enabledAt = Date() }
         if enable, localCredentials == nil {
             let credentials = LocalIMAPCredentials.generate()
             do {
@@ -136,31 +180,44 @@ final class MirrorModel {
         }
         let mirror = SMAppService.agent(plistName: Self.agentPlistName)
         let imapd = SMAppService.agent(plistName: Self.imapdPlistName)
-        // Register/unregister each agent independently and idempotently: a
-        // failure (or no-op) on one must never strand the other half-way —
-        // one already-registered agent used to abort the whole enable and
-        // leave the server unregistered (found live 2026-08-26).
+        // Never trust `status`: Background Task Management and launchd can
+        // disagree (an enabled record with no loaded job — found live
+        // 2026-08-26 after repeated reinstalls, but any interrupted
+        // registration can produce it). A status-based skip then leaves the
+        // job unloaded forever, and a plain unregister throws on the ghost.
+        // Self-heal instead: enabling force-cycles unregister→register;
+        // disabling reconciles a failed unregister by re-registering first.
         var problems: [String] = []
         for (name, agent) in [("mirror", mirror), ("local server", imapd)] {
-            let active = agent.status == .enabled || agent.status == .requiresApproval
             do {
-                if enable, !active {
+                if enable {
+                    try? agent.unregister()
                     try agent.register()
-                } else if !enable, active {
-                    try agent.unregister()
+                } else {
+                    do {
+                        try agent.unregister()
+                    } catch {
+                        try? agent.register()
+                        try agent.unregister()
+                    }
                 }
             } catch {
                 problems.append("\(name): \(error.localizedDescription)")
             }
         }
-        if !problems.isEmpty {
-            statusMessage = (enable
+        toggleError = problems.isEmpty
+            ? nil
+            : (enable
                 ? "Could not fully enable the safe mailbox. "
                 : "Could not fully disable the safe mailbox. ")
                 + problems.joined(separator: " ")
-        }
         registration = mirror.status
         imapdRegistration = imapd.status
+        // BTM reports status asynchronously; reconcile once it settles.
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            self.refresh()
+        }
     }
 
     func openLoginItems() {
