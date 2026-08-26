@@ -62,8 +62,10 @@ sentence that covers the Safe Mailbox.
 
 ## Keywords (100 chars max)
 
-`email,security,prompt injection,AI,agent,hidden text,phishing,mail extension,MCP,privacy`
-(96 chars; verify in Connect, commas count.)
+`email,security,prompt injection,AI,agent,hidden text,scanner,mail extension,MCP,privacy`
+(87 chars; verify in Connect, commas count. `phishing` was removed 2026-08-26: the app
+deliberately does no phishing/spam detection, so the keyword was both a guideline 2.3.7
+risk and a precision-rule violation. Do not reintroduce it.)
 
 ## URLs
 

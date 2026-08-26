@@ -16,7 +16,7 @@ Project brief for the coding agent. Read fully before writing any code. This fil
 - It analyzes "new messages processed by Apple Mail after the extension is enabled" — never "every incoming email" or "your whole inbox." MailKit has no API to enumerate existing messages.
 - Junk-move is best-effort quarantine, not agent blocking.
 
-**Owner context:** Akash Sathish. Portfolio project targeting Apple Mail team; App Store submission target ~Dec 12, 2026. Code quality and honesty of claims matter more than feature count.
+**Owner context:** Akash Sathish. Portfolio project targeting Apple Mail team; App Store submission target ~Sep 5–8, 2026 (accelerated from the original ~Dec 12 plan; gated on the phase 2 + phase 3 soaks). Code quality and honesty of claims matter more than feature count.
 
 ---
 
@@ -170,9 +170,9 @@ Stop after Task 8 and wait for review before touching detectors 3–5 or onboard
 
 ---
 
-## Milestones (context for prioritization)
-- Oct 17: parser + detectors 1–2 + 40 fixtures
-- Nov 21: end-to-end flagging in real Mail + evidence view; 60+ fixtures
-- Dec 12: App Store submission
-- Jan: v1.1 Foundation Models layer (design exists; not now)
+## Milestones (context for prioritization; dates updated 2026-08-26)
+- ~~Oct 17~~ Complete (Aug 2026): parser + detectors 1–2 + 40 fixtures
+- ~~Nov 21~~ Complete (Aug 2026): end-to-end flagging in real Mail + evidence view; 60+ fixtures
+- ~~Dec 12~~ → **~Sep 5–8, 2026**: App Store submission (accelerated; gated on the phase 2 + phase 3 soaks below)
+- v1.1 (post-1.0): Foundation Models layer (design exists; not now)
 - MCP gateway ships **in the initial App Store submission** (owner decision 2026-08-24, supersedes both the "separate project" plan and the interim "v2 update" plan): one complete product — detector + gateway — in one submission. GatepostCore is the shared detection core. The Mail extension keeps zero network entitlement forever; only the gateway component gets network access. Spec: `docs/phase2-gateway.md`. Phase 3 = the **agent-safe mailbox** (owner decisions 2026-08-24 and 2026-08-25): on-device, this repo, in the same initial submission — MailSentry mirrors sanitized copies of new inbox mail into a LOCAL safe mailbox on the user's Mac (`Gateway/SafeMailbox/` in the app group) and serves it to agents read-only over a localhost-only IMAP server (helper imapd mode, 127.0.0.1:1143, app-generated credentials). The 2026-08-25 decision supersedes the earlier separate-account mode: no second account, ever — the external-destination code was removed (git history preserves it). No hosted infrastructure. Spec: `docs/phase3-mirror.md`. Private-alias channel (owner decision 2026-08-24): agent visibility is default-private — only mail positively attributed to the configured main address is mirrored or returned by gateway read tools; alias-addressed or unattributable mail stays in the real inbox only. Submission ships when the gateway and safe-mailbox soaks are both clean (~Sep 5–8 target). Precision rules: safe-mailbox copy MAY claim "sanitized copies never leave your Mac" (truthful since M7); gateway copy stays qualified — it connects to the provider and approved sends leave the machine.

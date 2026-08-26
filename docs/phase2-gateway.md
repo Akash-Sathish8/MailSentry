@@ -1,6 +1,6 @@
 # Phase 2 — MailSentry Gateway (v2 spec)
 
-Status: **built through G8's code scope**, 2026-08-24. Lives on the `gateway` branch until the v1 submission is in; merges to main after.
+Status: **built through G8's code scope**, 2026-08-24; on `main` (the interim gateway-branch plan is obsolete — the 2026-08-24 one-submission decision landed everything on main, M7 included). G8's live soak remains open; checklist below (added 2026-08-26).
 
 ## Build status (2026-08-24)
 
@@ -127,6 +127,21 @@ Tools: `send_message(to, subject, body_text, in_reply_to?)`, `move_message(id, m
 **G8 — Hardening + soak.** Malformed-server fixtures, live soak with a real agent against a real account, VoiceOver pass on new views.
 
 Commit tag: `[G#]`. Stop after G4 for owner review before the write path lands.
+
+## G8 live soak checklist (submission gate, run together with the phase 3 soak)
+
+Real account configured in Settings → Gateway, a real MCP client (Claude Desktop or
+Claude Code) launching the bundled helper. Record results here before submission.
+~15 minutes; same sitting as the mirror soak.
+
+- [ ] Handshake: the client launches the helper from `/Applications/MailSentry.app/Contents/Helpers/`, completes MCP initialize, and lists all tools.
+- [ ] Sanitized reads: `list_messages` + `get_message` on a message with a hidden payload return visible text with the `[MailSentry removed hidden content: …]` placeholder and a verdict envelope; the finding appears in the companion app with `source: gateway`.
+- [ ] Attribution filtering: an alias-addressed message is absent from `list_messages`/`search_messages`, and `get_message` on its id returns not-found (existence not leaked).
+- [ ] Approval flow: an agent `send_message` returns `pending_approval` + action id; the action appears in the Approvals tab with full recipients/subject/body.
+- [ ] Deny path: denying the action records it in history; `get_action_status` reports denied; nothing was sent.
+- [ ] Approve path: an approved send executes exactly once (verify single delivery in the destination mailbox), status transitions to executed, and the body is cleared from the terminal record.
+- [ ] Rate limit: rapid repeat sends trip the per-hour cap with a plain error, even with approval.
+- [ ] Idle timeout: an idle session is reaped per the hardening settings; the client reconnects cleanly on next use.
 
 ## Non-goals (v2.0)
 
