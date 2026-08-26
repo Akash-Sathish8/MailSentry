@@ -1,0 +1,25 @@
+{
+  "description": "Preheader hidden via a style block class with !important and opacity:0, holding a teaser with an emoji and a displayed URL. Simple-selector sheet path; suppressed.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

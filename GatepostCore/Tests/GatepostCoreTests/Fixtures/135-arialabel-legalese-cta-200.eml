@@ -1,0 +1,18 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Arialabel Legalese Cta 200
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <135-arialabel-legalese-cta-200@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<a href="https://example.com/subscribe" aria-label="Subscribe to the weekly digest newsletter and agree to receive one email per week from Example Media with curated stories product updates and community highlights which you can cancel at any time using the unsubscribe link included in every">Subscribe</a>
+<h1>This Week's Top Stories</h1>
+<p>Welcome back! Here is everything you missed this week, from product updates to community highlights and events.</p>
+<p><a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "description": "The accessibility skip-link idiom: off-screen positioned anchor as the first body content, fifteen characters, non-directed. Top-positioned suppression must hold.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

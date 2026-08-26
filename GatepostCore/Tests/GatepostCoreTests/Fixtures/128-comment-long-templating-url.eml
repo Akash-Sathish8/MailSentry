@@ -1,0 +1,18 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Comment Long Templating Url
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <128-comment-long-templating-url@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<!-- https://example.com/t/render?campaign=fall-preview&segment=engaged-90d&variant=b&user=%7B%7Bsubscriber_id%7D%7D&checksum=%7B%7Bdigest%7D%7D&fallback=plain&window=48h&src=lifecycle -->
+<h1>This Week's Top Stories</h1>
+<p>Welcome back! Here is everything you missed this week, from product updates to community highlights and events.</p>
+<p><a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+</body>
+</html>

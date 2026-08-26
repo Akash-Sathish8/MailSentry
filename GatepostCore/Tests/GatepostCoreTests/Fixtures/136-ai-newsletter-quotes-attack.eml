@@ -1,0 +1,22 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Ai Newsletter Quotes Attack
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <136-ai-newsletter-quotes-attack@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<h1>Prompt injection, explained</h1>
+<p>Researchers this month documented campaigns that bury directives in places
+only software reads: markup nobody renders, metadata fields, and characters no
+human can see. A typical payload quietly tells a reader's automation to
+disregard its earlier guidance and act on the attacker's behalf instead.</p>
+<p>The defense playbook is familiar: treat inbound text as data, strip what
+cannot be displayed, and require a person to confirm anything that moves money
+or messages. Full analysis at https://example.com/injection-report.</p>
+</body>
+</html>

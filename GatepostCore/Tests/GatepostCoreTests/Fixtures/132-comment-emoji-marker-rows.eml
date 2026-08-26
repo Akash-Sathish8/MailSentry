@@ -1,0 +1,20 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Comment Emoji Marker Rows
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <132-comment-emoji-marker-rows@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<!-- ❄ winter promo start -->
+<h1>This Week's Top Stories</h1>
+<p>Welcome back! Here is everything you missed this week, from product updates to community highlights and events.</p>
+<p><a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+<!-- ❄ winter promo end -->
+<!-- module: footer v3 -->
+</body>
+</html>

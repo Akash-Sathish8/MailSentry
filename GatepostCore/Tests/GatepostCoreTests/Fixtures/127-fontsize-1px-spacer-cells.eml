@@ -1,0 +1,22 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Fontsize 1Px Spacer Cells
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <127-fontsize-1px-spacer-cells@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<table role="presentation" width="600">
+<tr><td style="font-size:1px;line-height:1px;">&nbsp;</td></tr>
+<tr><td><h1>This Week's Top Stories</h1></td></tr>
+<tr><td style="font-size:1px;line-height:1px;">&nbsp;&nbsp;</td></tr>
+<tr><td><p>Welcome back! Here is everything you missed this week.</p></td></tr>
+<tr><td style="font-size:1px;line-height:1px;">&nbsp;</td></tr>
+<tr><td><p><a href="https://example.com/unsubscribe">Unsubscribe</a></p></td></tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,20 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Assistant Product Marketing
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <137-assistant-product-marketing@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<h1>Meet DigestBot</h1>
+<p>DigestBot is an email helper that reads the newsletters so your mornings
+stay short. Tell it which topics matter and it builds a two-minute brief,
+every day, from the mail it is allowed to see.</p>
+<p>Nothing is shared and nothing is stored beyond your own inbox. Try it free
+for two weeks at https://example.com/digestbot.</p>
+</body>
+</html>

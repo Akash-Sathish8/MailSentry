@@ -1,0 +1,18 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Alt Infographic 248 Chars
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <133-alt-infographic-248-chars@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<img src="https://example.com/infographic.png" alt="Bar chart comparing monthly active readers across four newsletter editions from January through August with the weekly digest leading at forty two thousand followed by product news at twenty eight thousand community stories at nineteen thousand and events at eleven thousand where every" width="600">
+<h1>This Week's Top Stories</h1>
+<p>Welcome back! Here is everything you missed this week, from product updates to community highlights and events.</p>
+<p><a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+</body>
+</html>
