@@ -74,8 +74,11 @@ struct GatewaySetupView: View {
                 }
                 if let statusMessage {
                     Text(statusMessage).font(.caption).textSelection(.enabled)
-                        .foregroundStyle(statusMessage.localizedCaseInsensitiveContains("error")
-                            || statusMessage.localizedCaseInsensitiveContains("failed") ? .red : .primary)
+                        .foregroundStyle(
+                            statusMessage.localizedCaseInsensitiveContains("error")
+                                || statusMessage.localizedCaseInsensitiveContains("failed")
+                                ? .red
+                                : statusMessage.hasPrefix("Connected") ? .green : .primary)
                         .accessibilityLabel("Connection status: \(statusMessage)")
                 }
                 Text("The password is stored only in your keychain, shared with the gateway helper. It never touches the app group or leaves this Mac.")
@@ -209,6 +212,8 @@ struct GatewaySetupView: View {
                 statusMessage = "Could not run the check: \(launchError)"
             } else if json["configured"] == "false" {
                 statusMessage = "No saved account found by the helper."
+            } else if json["imap"] == "ok", json["smtp"] == "ok" {
+                statusMessage = "Connected. You're ready: hook up an AI client below."
             } else {
                 statusMessage = "IMAP: \(json["imap"] ?? "unknown")   SMTP: \(json["smtp"] ?? "unknown")"
             }
