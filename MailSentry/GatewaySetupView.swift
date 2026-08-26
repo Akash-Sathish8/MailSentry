@@ -213,7 +213,7 @@ struct GatewaySetupView: View {
             } else if json["configured"] == "false" {
                 statusMessage = "No saved account found by the helper."
             } else if json["imap"] == "ok", json["smtp"] == "ok" {
-                statusMessage = "Connected. You're ready: hook up an AI client below."
+                statusMessage = "Connected. You're ready: add an AI client below."
             } else {
                 statusMessage = "IMAP: \(json["imap"] ?? "unknown")   SMTP: \(json["smtp"] ?? "unknown")"
             }
