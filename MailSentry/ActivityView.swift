@@ -51,7 +51,7 @@ struct ActivityView: View {
                     description: Text(
                         model.source == .gateway
                             ? "Tool calls made by AI agents connected through the gateway will appear here."
-                            : "Mirror cycles — messages copied, kept private, or stubbed — will appear here once the safe mailbox is enabled."))
+                            : "Mirror cycles (messages copied, kept private, or stubbed) will appear here once the safe mailbox is enabled."))
             } else {
                 Table(model.entries) {
                     TableColumn("Time") { entry in

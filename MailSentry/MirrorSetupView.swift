@@ -15,7 +15,7 @@ struct MirrorSetupView: View {
             if model.sourceMissing {
                 Section {
                     Label {
-                        Text("Set up the gateway mail account first — the mirror copies new mail from it into the safe mailbox.")
+                        Text("Set up the gateway mail account first. The mirror copies new mail from it into the safe mailbox.")
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
@@ -75,7 +75,7 @@ struct MirrorSetupView: View {
                     placeholder: model.sourceAddress ?? "you@example.com",
                     text: $model.mainAddress)
                     .onChange(of: model.mainAddress) { _, _ in model.saveMainAddress() }
-                Text("Only mail addressed to your main address is visible to agents. Mail to any other address — listed here or not — stays private. Listing aliases just labels the private counts below.")
+                Text("Only mail addressed to your main address is visible to agents. Mail to any other address, listed here or not, stays private. Listing aliases just labels the private counts below.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 ForEach(model.aliases, id: \.self) { alias in
@@ -110,7 +110,7 @@ struct MirrorSetupView: View {
                     set: { model.setEnabled($0) }))
                     .disabled(!model.canEnable && !model.enabled)
                 if !model.canEnable && !model.enabled {
-                    Text("Set up the gateway mail account first — the mirror copies new mail from it.")
+                    Text("Set up the gateway mail account first. The mirror copies new mail from it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if model.requiresApproval {
@@ -121,7 +121,7 @@ struct MirrorSetupView: View {
                             .font(.caption)
                     }
                 }
-                Text("The mirror runs only while this Mac is on, logged in, and awake. New mail appears in the safe mailbox with up to a minute's delay. Only new INBOX mail is mirrored — not existing mail, other folders, or read/delete status, in either direction. Attachments, HTML formatting, and link destinations are removed. Mail without positive attribution to your main address (BCC'd mail, some mailing lists) stays private — agents may see less than your inbox, never more.")
+                Text("The mirror runs only while this Mac is on, logged in, and awake. New mail appears in the safe mailbox with up to a minute's delay. Only new INBOX mail is mirrored: not existing mail, other folders, or read/delete status, in either direction. Attachments, HTML formatting, and link destinations are removed. Mail without positive attribution to your main address (BCC'd mail, some mailing lists) stays private; agents may see less than your inbox, never more.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
