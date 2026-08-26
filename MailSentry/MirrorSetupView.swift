@@ -38,6 +38,8 @@ struct MirrorSetupView: View {
                                 .font(.body.monospaced())
                                 .textSelection(.enabled)
                         }
+                        .accessibilityLabel("Safe mailbox password")
+                        .accessibilityValue(passwordRevealed ? credentials.password : "hidden")
                         Button {
                             passwordRevealed.toggle()
                         } label: {
@@ -53,6 +55,7 @@ struct MirrorSetupView: View {
                         Button(model.checking ? "Checking…" : "Check Safe Mailbox") { model.testLocal() }
                             .disabled(model.checking)
                         Button("Regenerate Password") { model.regenerateLocalPassword() }
+                            .accessibilityHint("The old password stops working at the next login")
                     }
                     if let error = model.serverState?.lastError {
                         Label {
