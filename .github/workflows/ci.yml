@@ -26,6 +26,14 @@ jobs:
       - name: Run tests
         run: swift test --package-path GatewayCore
 
+  gatepost-scan-build:
+    name: gatepost-scan builds
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build --package-path tools/gatepost-scan
+
   claims-lint:
     name: Claims lint
     runs-on: ubuntu-latest

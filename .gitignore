@@ -12,3 +12,7 @@ build/
 .build-ci/
 .swiftpm/
 Package.resolved
+
+# Real exported mail must never enter the public repo (gatepost-scan input)
+tools/**/*.eml
+tools/**/*.emlx
