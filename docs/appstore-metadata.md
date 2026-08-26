@@ -1,15 +1,16 @@
 # App Store metadata: MailSentry 1.0
 
 Everything App Store Connect needs, drafted under the CLAUDE.md precision rules. Copy from
-here verbatim; do not improvise claims in Connect. Items marked **[OWNER]** need Akash's
-input or an action outside this repo.
+here verbatim; do not improvise claims in Connect. Rewritten 2026-08-26 for the M7 local
+Safe Mailbox (no separate account; local-only serving). The only value not in this doc is
+the demo app password, which goes directly into Connect at submission time.
 
 ## Identity
 
 - **Name:** MailSentry
 - **Subtitle** (30 chars max): `Hidden-text scanner for Mail`
 - **Category:** Utilities
-- **Price:** Free **[OWNER: confirm]**
+- **Price:** Free (confirmed 2026-08-26)
 - **Copyright:** © 2026 Akash Sathish (set in project; Connect field should match)
 - **Version:** 1.0
 
@@ -37,16 +38,19 @@ input or an action outside this repo.
 > them your mailbox password. Agents read your mail with hidden content already removed,
 > and every action they request (sending, moving, flagging) waits for your explicit
 > approval, with rate limits even after you approve. You can also enable the Safe Mailbox:
-> MailSentry continuously copies sanitized versions of new inbox mail into a separate,
-> low-privilege account you create, so any agent, in any app, can read the sanitized copies
-> without ever holding credentials to your real mailbox.
+> MailSentry continuously copies sanitized versions of new inbox mail into a local,
+> read-only mailbox on your Mac and serves it to agents over a local-only connection with
+> app-generated credentials, so any agent, in any app, can read the sanitized copies
+> without ever holding credentials to your real mailbox. There is no second account to
+> create, and sanitized copies never leave your Mac.
 >
 > HONEST LIMITS
 > • The Mail extension scans new messages processed by Apple Mail after you enable it; it
 >   cannot scan your existing inbox, and it is not a firewall: apps holding their own mail
 >   credentials read your mail directly, outside MailSentry's control.
-> • Detection scanning happens on your Mac. Safe Mailbox copies are stored in your own
->   mail provider account; MailSentry operates no servers and receives nothing.
+> • Detection scanning happens on your Mac. Safe Mailbox copies are stored on your Mac
+>   and served only over a connection that never leaves it; MailSentry operates no
+>   servers and receives nothing.
 > • Quarantine is best-effort (moves flagged mail to Junk); sanitized does not mean
 >   trustworthy; instructions written in visible text pass through.
 > • Nothing is collected: no analytics, no accounts, and the Mail extension has no network
@@ -63,8 +67,8 @@ sentence that covers the Safe Mailbox.
 
 ## URLs
 
-- **Support URL:** **[OWNER: GitHub repo issues page works: https://github.com/Akash-Sathish8/MailSentry/issues if the repo is made public, else a GitHub Pages site]**
-- **Privacy Policy URL:** **[OWNER: host the policy below, e.g. GitHub Pages]**
+- **Support URL:** https://github.com/Akash-Sathish8/MailSentry/issues (repo public as of 2026-08-26)
+- **Privacy Policy URL:** https://akash-sathish8.github.io/MailSentry/privacy.html (GitHub Pages, main:/docs; also linked in-app under Settings → General → About)
 - **Marketing URL** (optional): none needed for 1.0
 
 ## Privacy
@@ -86,10 +90,11 @@ sentence that covers the Safe Mailbox.
 >
 > If you set up the agent gateway or the Safe Mailbox, your mail credentials are stored
 > only in the macOS keychain on your Mac and are used only to connect directly to your own
-> mail provider. Safe Mailbox copies are stored in the mail account you designate at your
-> own provider. Nothing is ever sent to the developer.
+> mail provider. Safe Mailbox copies are stored on your Mac and served to your local AI
+> tools only over a connection that never leaves your Mac (127.0.0.1). Nothing is ever
+> sent to the developer.
 >
-> Contact: akakash.sathish@gmail.com **[OWNER: confirm contact address]**
+> Contact: akakash.sathish@gmail.com
 
 ## Export compliance
 
@@ -106,8 +111,9 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 3. **Message flagged in Apple Mail**: Mail inbox with the red background/flag applied.
 4. **Approvals tab**: one pending send with full body visible + Approve/Deny, plus history.
 5. **Gateway settings**: account form + MCP config snippet (redact real address).
-6. **Safe Mailbox settings**: destination configured, status section populated with
-   mirrored/kept-private counts.
+6. **Safe Mailbox settings**: enabled, local connection details visible (host/port/
+   username, regenerate password), status section populated with mirrored/kept-private
+   counts.
 7. **Onboarding threat screen**: the "Email is untrusted input to AI systems" explainer.
 
 ## App Review notes (paste into the Review Notes field)
@@ -121,10 +127,13 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 > 3. An embedded helper (Contents/Helpers) used two ways, both optional and user-configured:
 >    an MCP stdio server that AI agent apps (e.g. Claude Desktop) launch so agents read
 >    sanitized mail and need the user's approval in-app for every send/move/flag action;
->    and a background LaunchAgent (SMAppService, user-approvable in System Settings →
->    Login Items, embedded plist in Contents/Library/LaunchAgents) that every 60 seconds
->    copies sanitized versions of new inbox mail into a second, low-privilege mail account
->    the user creates ("Safe Mailbox") so AI tools never need real mailbox credentials.
+>    and two background LaunchAgents (SMAppService, user-approvable in System Settings →
+>    Login Items, embedded plists in Contents/Library/LaunchAgents): one copies sanitized
+>    versions of new inbox mail every 60 seconds into a local, read-only "Safe Mailbox"
+>    in the app's container, and one serves that mailbox over a loopback-only IMAP
+>    endpoint (127.0.0.1:1143) with app-generated credentials, so AI tools never need
+>    real mailbox credentials. No second account is involved; sanitized copies never
+>    leave the Mac.
 >
 > Why the app asks for mail credentials: the helper connects directly to the user's own
 > IMAP/SMTP servers (TLS, ports 993/465) using an app-specific password the user creates.
@@ -139,7 +148,11 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 > downloads it, it is flagged and appears in the app's Findings list.
 >
 > To test the gateway/Safe Mailbox (optional): Settings → Gateway, enter an IMAP account
-> and app password. A demo account is provided below.
+> and app password (demo account below). Then Settings → Safe Mailbox → enable, and
+> approve the two background items in System Settings → Login Items. Connection details
+> for the local read-only endpoint (host, port, username, password regeneration) appear
+> in the same Safe Mailbox pane; any IMAP client or agent on the machine can connect to
+> 127.0.0.1:1143 with them to read the sanitized copies.
 >
 > About the helper's com.apple.security.network.server entitlement: the Safe Mailbox
 > feature serves sanitized mail copies to the user's local AI tools over a
@@ -148,18 +161,23 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 > user in Settings, and accepts no inbound network connections from other machines.
 > Nothing is transmitted to the developer; the app has no analytics.
 >
-> Demo account for review: **[OWNER: create a throwaway IMAP account + app password
-> before submission and paste credentials here]**
-> Demo video: **[OWNER: optional but recommended; record the test-message flow]**
+> Demo account for review: agentakash305@gmail.com (IMAP: imap.gmail.com:993) with an
+> app-specific password. SECURITY: generate a fresh app password at submission time and
+> paste it ONLY into the App Store Connect review-notes field. This repo is public;
+> credentials must never appear here.
+> Demo video: optional but recommended; record the test-message flow, extension enable,
+> and Login Items approval.
 
 ## Submission checklist (Connect side)
 
 - [ ] App record created (bundle id com.akashsathish.mailsentry)
 - [ ] Description / subtitle / keywords pasted from this doc
-- [ ] Support + privacy policy URLs live **[OWNER]**
+- [ ] Support + privacy policy URLs live (curl 200 before submitting)
 - [ ] Privacy label: Data Not Collected
 - [ ] Screenshots uploaded (list above)
-- [ ] Review notes + demo account pasted **[OWNER]**
+- [ ] Review notes pasted + fresh demo app password (Connect field only, never this repo)
 - [ ] Export compliance: No
-- [ ] Pricing: set **[OWNER]**
+- [ ] Pricing: Free
+- [ ] DSA trader status declared (non-trader) under Business → Agreements → Compliance
+- [ ] Age rating questionnaire (expanded 2025/26 version; all content = None)
 - [ ] Build uploaded from Xcode Organizer (Release, all targets 1.0/1)

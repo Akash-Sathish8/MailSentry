@@ -50,6 +50,12 @@ private struct GeneralSettingsTab: View {
                     Text(eraseError).font(.caption).foregroundStyle(.red)
                 }
             }
+            Section("About") {
+                Link("Privacy Policy",
+                     destination: URL(string: "https://akash-sathish8.github.io/MailSentry/privacy.html")!)
+                Link("Support",
+                     destination: URL(string: "https://github.com/Akash-Sathish8/MailSentry/issues")!)
+            }
         }
         .formStyle(.grouped)
         .confirmationDialog(

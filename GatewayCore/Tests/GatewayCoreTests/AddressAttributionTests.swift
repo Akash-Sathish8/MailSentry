@@ -68,9 +68,9 @@ import GatepostCore
     }
 
     @Test func gmailDotVariantAttributes() {
-        let gmail = AddressAttribution(mainAddress: "akash.sathish@gmail.com")
-        #expect(gmail.isAttributed(to: ["akashsathish@gmail.com"], cc: [], deliveredTo: []))
-        #expect(!gmail.isAttributed(to: ["akashsathish+news@gmail.com"], cc: [], deliveredTo: []))
+        let gmail = AddressAttribution(mainAddress: "some.mailbox.owner@gmail.com")
+        #expect(gmail.isAttributed(to: ["somemailboxowner@gmail.com"], cc: [], deliveredTo: []))
+        #expect(!gmail.isAttributed(to: ["somemailboxowner+news@gmail.com"], cc: [], deliveredTo: []))
     }
 
     @Test func matchedAliasLabelsKnownAliases() {
