@@ -74,6 +74,8 @@ struct GatewaySetupView: View {
                 }
                 if let statusMessage {
                     Text(statusMessage).font(.caption).textSelection(.enabled)
+                        .foregroundStyle(statusMessage.localizedCaseInsensitiveContains("error")
+                            || statusMessage.localizedCaseInsensitiveContains("failed") ? .red : .primary)
                         .accessibilityLabel("Connection status: \(statusMessage)")
                 }
                 Text("The password is stored only in your keychain, shared with the gateway helper. It never touches the app group or leaves this Mac.")
@@ -186,7 +188,10 @@ struct GatewaySetupView: View {
             try CredentialStore.save(account: account, password: password)
             configured = true
             password = ""
-            statusMessage = "Saved to your keychain. Now hit Test Connection."
+            statusMessage = "Saved to your keychain. Testing the connection…"
+            // Verify immediately: a bad app password should say so here, not
+            // wait for the user to discover the Test Connection button.
+            runCheck()
         } catch {
             statusMessage = "Keychain save failed: \(error)"
         }
