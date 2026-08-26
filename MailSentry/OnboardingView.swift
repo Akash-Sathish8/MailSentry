@@ -179,10 +179,11 @@ private struct OnboardingScreen<Content: View>: View {
             hero
             Text(title).font(.title.bold())
             VStack(alignment: .leading, spacing: 12) { content }
-            Spacer()
         }
         .padding(28)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Center the block vertically: shorter pages split the leftover height
+        // above and below instead of pooling it under the last bullet.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
