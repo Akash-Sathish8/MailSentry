@@ -1,0 +1,4 @@
+# Fixture corpora are raw wire bytes (CRLF line endings, invisible Unicode,
+# deliberately malformed sequences). Never normalize them.
+GatepostCore/Tests/GatepostCoreTests/Fixtures/** -text
+GatewayCore/Tests/GatewayCoreTests/Fixtures/** -text
