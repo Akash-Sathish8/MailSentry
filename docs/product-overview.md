@@ -143,7 +143,7 @@ never full bodies) are stored locally with user-controlled retention and one-cli
 |---|---|---|
 | GatepostCore (parser + 5 detectors) | Done | **140 tests / 26 suites green today** |
 | GatewayCore (MCP, IMAP, SMTP, sanitize, policy, mirror, imapd) | Code complete | **146 tests / 31 suites green today** |
-| Fixture corpus | 93 .eml (72 benign, 56 newsletter-family, 12 preheader) | counted today; CLAUDE.md aspires to 100+ benign — gap noted below |
+| Fixture corpus | 121 .eml (100 benign; newsletter-heavy plus i18n invisibles, boundary probes, heuristic negatives) | expanded to target 2026-08-26; per-detector precision/recall 1.000 over the full corpus |
 | Sandbox/exec/keychain/TLS feasibility | Proven on hardware | G1 probe PASS (2026-08-24), M0 + M7d probes PASS (2026-08-25) |
 | Companion app (onboarding ×4, status, findings, evidence, approvals, activity, gateway + safe-mailbox settings) | Built | 18 SwiftUI files; M7 commits through 92e6ae3 |
 | App icon, version 1.0 (1), category Utilities, export-compliance NO | Set in project | verified in pbxproj |
@@ -288,18 +288,13 @@ unless dated):
 | "No second account to create" | External-destination code removed in M7b (git fd6ad6d) |
 | Rebuilt safe-mailbox copies are clean | M2 corpus invariant: every rebuilt message must itself scan clean |
 
-**Known accuracy debt (fix when touched, none blocks submission):**
-
-1. **CLAUDE.md staleness** — owner-context line still says "submission target ~Dec 12,
-   2026" and the milestone list still shows Oct 17 / Nov 21 / Dec 12; the operative
-   target is ~Sep 5–8 (phase3, 2026-08-25). Update after submission to keep the
-   source-of-truth doc true.
-2. **Benign corpus 72 vs the 100+ target** — the weighting is right (56
-   newsletter-family, the #1 false-positive source) but the count is short. Grow it as
-   false positives surface in the soak; don't pad it artificially.
-3. **No README in a public portfolio repo** — the intended audience lands on the repo
-   root and sees a file listing. A short README (thesis, three pillars, links to this
-   doc + CLAUDE.md + specs, build instructions) is high-leverage and zero-risk.
+**Accuracy debt (all three items closed 2026-08-26):** CLAUDE.md dates refreshed to the
+operative ~Sep 5–8 target; benign corpus expanded 72 → 100 (batches committed with the
+precision table); README added. New supporting tooling from the same sprint:
+`scripts/soak/` (conductor for the live soak, see `docs/soak-runbook.md`),
+`tools/gatepost-scan` (bulk FP survey over exported mail), `scripts/lint-claims.py`
+(banned-phrase + Connect field-limit lint, in CI), `scripts/preflight-release.sh`
+(entitlement/version assertions on the built app), `docs/review-defense.md`.
 
 ---
 
@@ -316,12 +311,11 @@ In rough order; none is committed beyond v1.1:
 
 ## Open decisions for Akash
 
-1. **Keywords:** drop `phishing` per Finding 1? (Recommended: yes, use the proposed string.)
-2. **Subtitle:** keep "Hidden-text scanner for Mail" or switch to an AI-forward variant?
+1. **Subtitle:** keep "Hidden-text scanner for Mail" or switch to an AI-forward variant?
    (Either defensible; see Finding 2.)
-3. **README:** add the short one before pushing main? (Recommended: yes — 30 minutes,
-   portfolio-critical.)
-4. **Deployment target 26.0:** keep for 1.0 (recommended) or lower later.
+2. **Deployment target 26.0:** keep for 1.0 (recommended) or lower later.
+
+(Resolved 2026-08-26: `phishing` keyword dropped for `scanner`; README added.)
 
 ## Document map
 
