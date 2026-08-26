@@ -1,3 +1,5 @@
+import AppKit
+import GatepostCore
 import SwiftUI
 
 /// Label above a bordered, left-aligned field: unmistakably a place to type
@@ -42,36 +44,47 @@ struct LabeledFormField: View {
 
 /// One-shot helper invocations for settings screens. The helper owns the
 /// sockets; the app never needs a network entitlement.
+///
+/// Launch goes through LaunchServices, NOT Process: a sandboxed app cannot
+/// posix_spawn a child that needs its own sandbox container — libsecinit
+/// traps at exec (found live 2026-08-26; the G1 probe only covered
+/// unsandboxed parents). With launchd as the parent the helper gets its own
+/// container, same as the Claude Desktop and launchd paths, and the result
+/// comes back through the app group with a token for correlation.
 enum HelperProcess {
-    static var helperURL: URL {
+    static var helperAppURL: URL {
         Bundle.main.bundleURL.appendingPathComponent(
-            "Contents/Helpers/MailSentryGateway.app/Contents/MacOS/MailSentryGateway")
+            "Contents/Helpers/MailSentryGateway.app")
     }
 
-    /// Runs the helper with `arguments`, returns its stdout JSON as a string
-    /// dictionary, or nil when it produced none.
+    /// Runs the helper with `arguments`, returns its result JSON as a string
+    /// dictionary, or nil when none arrived within 30 seconds.
     static func check(arguments: [String]) async -> [String: String]? {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let process = Process()
-                process.executableURL = helperURL
-                process.arguments = arguments
-                let stdout = Pipe()
-                process.standardOutput = stdout
-                // Discard stderr instead of piping it: an unread pipe fills
-                // and deadlocks a chatty child. Read stdout to EOF before
-                // waiting for exit for the same reason.
-                process.standardError = FileHandle.nullDevice
-                do {
-                    try process.run()
-                    let data = stdout.fileHandleForReading.readDataToEndOfFile()
-                    process.waitUntilExit()
-                    continuation.resume(
-                        returning: try? JSONSerialization.jsonObject(with: data) as? [String: String])
-                } catch {
-                    continuation.resume(returning: nil)
-                }
+        guard let dir = AppGroup.gatewayDirectory else { return nil }
+        let token = UUID().uuidString
+        let resultURL = dir.appendingPathComponent("check-result.json")
+        try? FileManager.default.removeItem(at: resultURL)
+
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = arguments + ["--result-token", token]
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        configuration.createsNewApplicationInstance = true
+        // Ignore launch errors: LaunchServices can report a registration
+        // timeout for a short-lived non-NSApplication binary that already ran
+        // to completion. The result file is the source of truth either way.
+        try? await NSWorkspace.shared.openApplication(
+            at: helperAppURL, configuration: configuration)
+
+        for _ in 0..<120 {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if let data = try? Data(contentsOf: resultURL),
+               let result = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+               result["token"] == token {
+                try? FileManager.default.removeItem(at: resultURL)
+                return result
             }
         }
+        return nil
     }
 }

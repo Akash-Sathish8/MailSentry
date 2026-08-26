@@ -136,10 +136,24 @@ func runCheck() async {
 }
 
 func emitCheck(_ result: [String: String]) {
+    var result = result
+    // When the companion app launches a check it goes through LaunchServices
+    // (a sandboxed app cannot posix_spawn a helper that needs its own sandbox
+    // container — libsecinit traps at exec), so there is no pipe to write to.
+    // --result-token marks that path: deliver the result through the app
+    // group, the sanctioned inter-process channel, tagged for correlation.
+    if let tokenIndex = CommandLine.arguments.firstIndex(of: "--result-token"),
+       CommandLine.arguments.indices.contains(tokenIndex + 1) {
+        result["token"] = CommandLine.arguments[tokenIndex + 1]
+    }
     let data = (try? JSONSerialization.data(
         withJSONObject: result, options: [.sortedKeys])) ?? Data("{}".utf8)
     FileHandle.standardOutput.write(data)
     FileHandle.standardOutput.write(Data("\n".utf8))
+    if result["token"] != nil, let dir = AppGroup.gatewayDirectory {
+        try? data.write(
+            to: dir.appendingPathComponent("check-result.json"), options: .atomic)
+    }
 }
 
 // MARK: - Mirror mode (one cycle per launchd spawn)
