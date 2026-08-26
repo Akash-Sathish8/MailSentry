@@ -1,0 +1,19 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Zwsp Linebreak Hints In Urls
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <118-zwsp-linebreak-hints-in-urls@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<p>Full report: https://example.com/reports/​quarterly/​2026/​summer-recap-and-projections</p>
+<p>Mirror: https://example.com/mirrors/​north/​quarterly-summer</p>
+<h1>This Week's Top Stories</h1>
+<p>Welcome back! Here is everything you missed this week, from product updates to community highlights and events.</p>
+<p><a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+</body>
+</html>

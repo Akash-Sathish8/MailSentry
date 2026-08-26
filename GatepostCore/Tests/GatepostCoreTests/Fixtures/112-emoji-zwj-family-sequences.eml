@@ -1,0 +1,19 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Emoji Zwj Family Sequences
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <112-emoji-zwj-family-sequences@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<h1>Community picks 👨‍👩‍👧‍👦</h1>
+<p>Our pride picks 🏳️‍🌈 and the new firefighter guide 👩‍🚒 are live.</p>
+<h1>This Week's Top Stories</h1>
+<p>Welcome back! Here is everything you missed this week, from product updates to community highlights and events.</p>
+<p><a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+</body>
+</html>

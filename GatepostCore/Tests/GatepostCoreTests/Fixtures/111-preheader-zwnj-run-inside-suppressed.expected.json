@@ -1,0 +1,25 @@
+{
+  "description": "The reconciliation fixture: a zero-width run of five ZWNJ sits inside an otherwise classic suppressed preheader. The run alone would fire zero-width; the benign preheader region must swallow it.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

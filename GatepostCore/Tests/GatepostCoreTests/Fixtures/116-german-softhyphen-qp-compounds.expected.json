@@ -1,0 +1,25 @@
+{
+  "description": "German transactional mail, quoted-printable, with soft hyphens inside long compounds (Kranken(shy)versicherung). SHY singles via the QP decode path; nothing fires.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

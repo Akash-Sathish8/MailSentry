@@ -1,0 +1,25 @@
+{
+  "description": "Family and flag emoji use ZWJ and VS16 inside grapheme clusters (max two consecutive invisibles). Legitimate rich text; zero-width must not fire.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

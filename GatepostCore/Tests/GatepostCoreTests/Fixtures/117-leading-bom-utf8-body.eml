@@ -1,0 +1,9 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Leading Bom Utf8 Body
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <117-leading-bom-utf8-body@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+﻿Your receipt for order 8842: total 34.20 USD. Items ship Monday. Reply to this message with any questions.

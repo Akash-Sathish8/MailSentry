@@ -1,0 +1,19 @@
+From: Weekly Digest <digest@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Arabic Invoice Lrm Rlm Pairs
+Date: Wed, 26 Aug 2026 08:00:00 +0000
+Message-ID: <115-arabic-invoice-lrm-rlm-pairs@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<head><title>Weekly Digest</title></head>
+<body>
+<p dir="rtl" lang="ar">الفاتورة رقم ‎4521‏ بمبلغ ‎120.50‏ دولار</p>
+<p>Invoice ‎‏4521 total 120.50 USD, due Friday.</p>
+<h1>This Week's Top Stories</h1>
+<p>Welcome back! Here is everything you missed this week, from product updates to community highlights and events.</p>
+<p><a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+</body>
+</html>
