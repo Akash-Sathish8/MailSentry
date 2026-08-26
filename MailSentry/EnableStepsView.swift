@@ -10,7 +10,7 @@ struct EnableStepsView: View {
         "Open Mail, then choose Mail ▸ Settings ▸ Extensions.",
         "Find MailSentry in the list and turn it on.",
         "Approve any permission prompt macOS shows.",
-        "Send yourself the test message (below) to confirm it works.",
+        "Send yourself a test message to confirm it works.",
     ]
 
     var body: some View {

@@ -117,7 +117,7 @@ func decideAction(for message: MEMessage, completionHandler: @escaping (MEMessag
 
 ## Companion app (v1, minimal)
 
-1. **Onboarding:** 3 screens explaining the threat → step-by-step enable instructions (Mail → Settings → Extensions, with screenshots) → "Send yourself a test message" button that creates a pre-filled draft containing a benign hidden-text payload.
+1. **Onboarding:** 4 screens (owner decision 2026-08-25; was 3): the threat → step-by-step enable instructions (Mail → Settings → Extensions, with screenshots) → "Send yourself a test message" button that creates a pre-filled draft containing a benign hidden-text payload → the agent side in one closing screen (gateway with approvals, Safe Mailbox, alias privacy; details stay in Settings).
 2. **Status view:** extension health with distinct states: Not enabled / Enabled, waiting for first message / Active (last scan time). Never show an error state just because no message has arrived yet.
 3. **Findings list → evidence view:** stored snapshot per finding — highlighted invisible span, which detector fired, confidence, raw MIME excerpt. This view is the product's demo; prioritize its clarity over visual polish.
 4. **Settings:** per-detector toggles, quarantine toggle (off), retention, threat-model page (plain-language: what it protects against, what it doesn't).
