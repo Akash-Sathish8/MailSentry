@@ -16,26 +16,34 @@ struct LabeledFormField: View {
     let placeholder: String
     @Binding var text: String
     var secure = false
+    @State private var revealed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            if secure {
-                SecureField("", text: $text, prompt: Text(placeholder))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(label)
-            } else {
-                TextField("", text: $text, prompt: Text(placeholder))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(label)
+            HStack(spacing: 6) {
+                Group {
+                    if secure && !revealed {
+                        SecureField("", text: $text, prompt: Text(placeholder))
+                    } else {
+                        TextField("", text: $text, prompt: Text(placeholder))
+                    }
+                }
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .autocorrectionDisabled()
+                .accessibilityLabel(label)
+                if secure {
+                    Button {
+                        revealed.toggle()
+                    } label: {
+                        Image(systemName: revealed ? "eye.slash" : "eye")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(revealed ? "Hide \(label.lowercased())" : "Show \(label.lowercased())")
+                }
             }
         }
         .padding(.vertical, 2)
@@ -57,24 +65,40 @@ enum HelperProcess {
             "Contents/Helpers/MailSentryGateway.app")
     }
 
-    /// Runs the helper with `arguments`, returns its result JSON as a string
-    /// dictionary, or nil when none arrived within 30 seconds.
+    /// Runs the helper check named by `arguments`, returns its result JSON as
+    /// a string dictionary; ["launch-error": …] when the helper could not be
+    /// launched, nil when no result arrived within 30 seconds.
+    ///
+    /// LaunchServices strips a sandboxed caller's launch arguments, so the
+    /// request travels as a file in the app group and the helper claims it at
+    /// startup (with a stdin guard so MCP-client launches are never hijacked).
     static func check(arguments: [String]) async -> [String: String]? {
         guard let dir = AppGroup.gatewayDirectory else { return nil }
         let token = UUID().uuidString
         let resultURL = dir.appendingPathComponent("check-result.json")
+        let requestURL = dir.appendingPathComponent("check-request.json")
         try? FileManager.default.removeItem(at: resultURL)
+        let request: [String: Any] = [
+            "mode": arguments.contains("--check-local") ? "check-local" : "check",
+            "token": token,
+            "requestedAt": Date().timeIntervalSince1970,
+        ]
+        guard let requestData = try? JSONSerialization.data(withJSONObject: request),
+              (try? requestData.write(to: requestURL, options: .atomic)) != nil else {
+            return nil
+        }
 
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.arguments = arguments + ["--result-token", token]
         configuration.activates = false
         configuration.addsToRecentItems = false
         configuration.createsNewApplicationInstance = true
-        // Ignore launch errors: LaunchServices can report a registration
-        // timeout for a short-lived non-NSApplication binary that already ran
-        // to completion. The result file is the source of truth either way.
-        try? await NSWorkspace.shared.openApplication(
-            at: helperAppURL, configuration: configuration)
+        do {
+            try await NSWorkspace.shared.openApplication(
+                at: helperAppURL, configuration: configuration)
+        } catch {
+            try? FileManager.default.removeItem(at: requestURL)
+            return ["launch-error": error.localizedDescription]
+        }
 
         for _ in 0..<120 {
             try? await Task.sleep(nanoseconds: 250_000_000)
@@ -85,6 +109,7 @@ enum HelperProcess {
                 return result
             }
         }
+        try? FileManager.default.removeItem(at: requestURL)
         return nil
     }
 }

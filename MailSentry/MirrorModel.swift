@@ -82,10 +82,12 @@ final class MirrorModel {
         Task {
             defer { checking = false }
             guard let json = await HelperProcess.check(arguments: ["--check-local"]) else {
-                statusMessage = "Check produced no result. See Console for helper logs."
+                statusMessage = "The helper did not respond within 30 seconds."
                 return
             }
-            if json["configured"] == "false" {
+            if let launchError = json["launch-error"] {
+                statusMessage = "Could not run the check: \(launchError)"
+            } else if json["configured"] == "false" {
                 statusMessage = "No safe-mailbox credentials yet. Enable mirroring first."
             } else if json["imap"] == "ok" {
                 statusMessage = "Safe mailbox is serving: \(json["messages"] ?? "0") messages."

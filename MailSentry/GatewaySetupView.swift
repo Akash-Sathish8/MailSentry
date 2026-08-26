@@ -187,7 +187,6 @@ struct GatewaySetupView: View {
         do {
             try CredentialStore.save(account: account, password: password)
             configured = true
-            password = ""
             statusMessage = "Saved to your keychain. Testing the connection…"
             // Verify immediately: a bad app password should say so here, not
             // wait for the user to discover the Test Connection button.
@@ -202,11 +201,13 @@ struct GatewaySetupView: View {
         statusMessage = nil
         Task {
             guard let json = await HelperProcess.check(arguments: ["--check"]) else {
-                statusMessage = "Check produced no result. See Console for helper logs."
+                statusMessage = "The helper did not respond within 30 seconds."
                 checking = false
                 return
             }
-            if json["configured"] == "false" {
+            if let launchError = json["launch-error"] {
+                statusMessage = "Could not run the check: \(launchError)"
+            } else if json["configured"] == "false" {
                 statusMessage = "No saved account found by the helper."
             } else {
                 statusMessage = "IMAP: \(json["imap"] ?? "unknown")   SMTP: \(json["smtp"] ?? "unknown")"

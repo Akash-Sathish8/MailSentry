@@ -99,10 +99,10 @@ func runGateway() async {
 
 // MARK: - Connection check (--check)
 
-func runCheck() async {
+func runCheck(token: String? = nil) async {
     var result: [String: String] = [:]
     guard let credentials = CredentialStore.load() else {
-        emitCheck(["configured": "false"])
+        emitCheck(["configured": "false"], token: token)
         return
     }
     let account = credentials.account
@@ -132,20 +132,17 @@ func runCheck() async {
     } catch {
         result["smtp"] = "error: \(error)"
     }
-    emitCheck(result)
+    emitCheck(result, token: token)
 }
 
-func emitCheck(_ result: [String: String]) {
+func emitCheck(_ result: [String: String], token: String? = nil) {
     var result = result
-    // When the companion app launches a check it goes through LaunchServices
-    // (a sandboxed app cannot posix_spawn a helper that needs its own sandbox
-    // container — libsecinit traps at exec), so there is no pipe to write to.
-    // --result-token marks that path: deliver the result through the app
-    // group, the sanctioned inter-process channel, tagged for correlation.
-    if let tokenIndex = CommandLine.arguments.firstIndex(of: "--result-token"),
-       CommandLine.arguments.indices.contains(tokenIndex + 1) {
-        result["token"] = CommandLine.arguments[tokenIndex + 1]
-    }
+    // A tokened check came from the companion app, which has no pipe to us:
+    // it cannot posix_spawn this helper (a sandboxed parent spawning a child
+    // that needs its own sandbox container trips libsecinit) and
+    // LaunchServices strips a sandboxed caller's launch arguments. Results
+    // go back through the app group, tagged for correlation.
+    if let token { result["token"] = token }
     let data = (try? JSONSerialization.data(
         withJSONObject: result, options: [.sortedKeys])) ?? Data("{}".utf8)
     FileHandle.standardOutput.write(data)
@@ -154,6 +151,37 @@ func emitCheck(_ result: [String: String]) {
         try? data.write(
             to: dir.appendingPathComponent("check-result.json"), options: .atomic)
     }
+}
+
+// MARK: - Check requests from the companion app
+
+/// Settings checks arrive as a request file in the app group (see emitCheck
+/// for why arguments cannot carry them). Claim is atomic (rename), requests
+/// expire after 15 seconds, and a helper whose stdin is a pipe NEVER claims
+/// one: an MCP client attaches a pipe, a LaunchServices launch gets the null
+/// device, so a real agent session can't be hijacked into a one-shot check.
+struct CheckRequest {
+    var mode: String
+    var token: String
+}
+
+func claimCheckRequest() -> CheckRequest? {
+    var status = stat()
+    guard fstat(0, &status) == 0, (status.st_mode & S_IFMT) != S_IFIFO else { return nil }
+    guard let dir = AppGroup.gatewayDirectory else { return nil }
+    let request = dir.appendingPathComponent("check-request.json")
+    let claimed = dir.appendingPathComponent(
+        "check-request.claimed-\(ProcessInfo.processInfo.processIdentifier)")
+    guard (try? FileManager.default.moveItem(at: request, to: claimed)) != nil else { return nil }
+    defer { try? FileManager.default.removeItem(at: claimed) }
+    guard let data = try? Data(contentsOf: claimed),
+          let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let mode = dict["mode"] as? String,
+          let token = dict["token"] as? String,
+          let requestedAt = dict["requestedAt"] as? Double,
+          abs(Date().timeIntervalSince1970 - requestedAt) < 15
+    else { return nil }
+    return CheckRequest(mode: mode, token: token)
 }
 
 // MARK: - Mirror mode (one cycle per launchd spawn)
@@ -287,9 +315,9 @@ func runIMAPD() async {
 /// One-shot health check of the running imapd, spawned by the Safe Mailbox
 /// settings screen: dials 127.0.0.1, logs in with the stored credentials,
 /// EXAMINEs INBOX. Same JSON contract as --check.
-func runCheckLocal() async {
+func runCheckLocal(token: String? = nil) async {
     guard let credentials = CredentialStore.loadLocalIMAP() else {
-        emitCheck(["configured": "false"])
+        emitCheck(["configured": "false"], token: token)
         return
     }
     var result: [String: String] = ["configured": "true"]
@@ -306,7 +334,7 @@ func runCheckLocal() async {
     } catch {
         result["imap"] = "error: \(error)"
     }
-    emitCheck(result)
+    emitCheck(result, token: token)
 }
 
 // MARK: - Dispatch
@@ -324,6 +352,12 @@ if mirrorMode {
     await runCheckLocal()
 } else if CommandLine.arguments.contains("--check") {
     await runCheck()
+} else if let request = claimCheckRequest() {
+    if request.mode == "check-local" {
+        await runCheckLocal(token: request.token)
+    } else {
+        await runCheck(token: request.token)
+    }
 } else {
     await runGateway()
 }
