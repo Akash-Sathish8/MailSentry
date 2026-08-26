@@ -72,6 +72,27 @@ struct MirrorSetupView: View {
                 }
             }
 
+            Section("Mirroring") {
+                Toggle("Mirror new mail into the safe mailbox", isOn: Binding(
+                    get: { model.enabled },
+                    set: { model.setEnabled($0) }))
+                    .disabled(!model.canEnable && !model.enabled)
+                if !model.canEnable && !model.enabled {
+                    Text("Set up the gateway mail account first. The mirror copies new mail from it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if model.requiresApproval {
+                    HStack {
+                        Text("Waiting for your approval in System Settings.")
+                            .font(.caption).foregroundStyle(.orange)
+                        Button("Open Login Items") { model.openLoginItems() }
+                            .font(.caption)
+                    }
+                }
+                Text("The mirror runs only while this Mac is on, logged in, and awake. New mail appears in the safe mailbox with up to a minute's delay. Only new INBOX mail is mirrored: not existing mail, other folders, or read/delete status, in either direction. Attachments, HTML formatting, and link destinations are removed. Mail without positive attribution to your main address (BCC'd mail, some mailing lists) stays private; agents may see less than your inbox, never more.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             Section("What agents can see") {
                 LabeledFormField(
                     label: "Main address (defaults to your account address)",
@@ -105,27 +126,6 @@ struct MirrorSetupView: View {
                 if let aliasError {
                     Text(aliasError).font(.caption).foregroundStyle(.orange)
                 }
-            }
-
-            Section("Mirroring") {
-                Toggle("Mirror new mail into the safe mailbox", isOn: Binding(
-                    get: { model.enabled },
-                    set: { model.setEnabled($0) }))
-                    .disabled(!model.canEnable && !model.enabled)
-                if !model.canEnable && !model.enabled {
-                    Text("Set up the gateway mail account first. The mirror copies new mail from it.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if model.requiresApproval {
-                    HStack {
-                        Text("Waiting for your approval in System Settings.")
-                            .font(.caption).foregroundStyle(.orange)
-                        Button("Open Login Items") { model.openLoginItems() }
-                            .font(.caption)
-                    }
-                }
-                Text("The mirror runs only while this Mac is on, logged in, and awake. New mail appears in the safe mailbox with up to a minute's delay. Only new INBOX mail is mirrored: not existing mail, other folders, or read/delete status, in either direction. Attachments, HTML formatting, and link destinations are removed. Mail without positive attribution to your main address (BCC'd mail, some mailing lists) stays private; agents may see less than your inbox, never more.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
 
             Section("Status") {
