@@ -46,10 +46,12 @@ struct GatewaySetupView: View {
                     HStack(spacing: 12) {
                         LabeledFormField(label: "IMAP server", placeholder: "imap.example.com", text: $imapHost)
                         LabeledFormField(label: "Port", placeholder: "993", text: $imapPort).frame(width: 80)
+                            .accessibilityLabel("IMAP port")
                     }
                     HStack(spacing: 12) {
                         LabeledFormField(label: "SMTP server", placeholder: "smtp.example.com", text: $smtpHost)
                         LabeledFormField(label: "Port", placeholder: "465", text: $smtpPort).frame(width: 80)
+                            .accessibilityLabel("SMTP port")
                     }
                 }
                 if !sendSupported {
@@ -62,6 +64,7 @@ struct GatewaySetupView: View {
                     Button("Save to Keychain", action: save)
                         .buttonStyle(.borderedProminent)
                         .disabled(!canSave)
+                        .accessibilityHint("Stores the account only in your keychain")
                     Button(checking ? "Testing…" : "Test Connection", action: runCheck)
                         .disabled(!configured || checking)
                 }
@@ -71,6 +74,7 @@ struct GatewaySetupView: View {
                 }
                 if let statusMessage {
                     Text(statusMessage).font(.caption).textSelection(.enabled)
+                        .accessibilityLabel("Connection status: \(statusMessage)")
                 }
                 Text("The password is stored only in your keychain, shared with the gateway helper. It never touches the app group or leaves this Mac.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -81,6 +85,8 @@ struct GatewaySetupView: View {
                         .font(.caption.monospaced())
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
+                        .accessibilityLabel(
+                            "MCP configuration snippet pointing your client at the bundled helper. Use the copy buttons below instead of reading it out.")
                 }
                 HStack {
                     Button("Copy for Claude Desktop") {
