@@ -136,18 +136,28 @@ final class MirrorModel {
         }
         let mirror = SMAppService.agent(plistName: Self.agentPlistName)
         let imapd = SMAppService.agent(plistName: Self.imapdPlistName)
-        do {
-            if enable {
-                try mirror.register()
-                try imapd.register()
-            } else {
-                try imapd.unregister()
-                try mirror.unregister()
+        // Register/unregister each agent independently and idempotently: a
+        // failure (or no-op) on one must never strand the other half-way —
+        // one already-registered agent used to abort the whole enable and
+        // leave the server unregistered (found live 2026-08-26).
+        var problems: [String] = []
+        for (name, agent) in [("mirror", mirror), ("local server", imapd)] {
+            let active = agent.status == .enabled || agent.status == .requiresApproval
+            do {
+                if enable, !active {
+                    try agent.register()
+                } else if !enable, active {
+                    try agent.unregister()
+                }
+            } catch {
+                problems.append("\(name): \(error.localizedDescription)")
             }
-        } catch {
-            statusMessage = enable
-                ? "Could not enable the safe mailbox: \(error.localizedDescription)"
-                : "Could not disable the safe mailbox: \(error.localizedDescription)"
+        }
+        if !problems.isEmpty {
+            statusMessage = (enable
+                ? "Could not fully enable the safe mailbox. "
+                : "Could not fully disable the safe mailbox. ")
+                + problems.joined(separator: " ")
         }
         registration = mirror.status
         imapdRegistration = imapd.status
