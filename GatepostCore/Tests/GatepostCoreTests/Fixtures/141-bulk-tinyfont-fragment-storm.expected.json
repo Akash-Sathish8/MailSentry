@@ -1,0 +1,25 @@
+{
+  "description": "The live LinkedIn pattern: repeated tiny-font label fragments scattered mid-content in bulk mail. Fragment floor plus bulk idiom; nothing fires.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

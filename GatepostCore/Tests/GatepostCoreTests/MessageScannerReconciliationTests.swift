@@ -15,7 +15,7 @@ import Testing
         // region, so the zero-width run must not also surface.
         let zwsp = String(repeating: "\u{200B}", count: 4)
         let html = "<p>visible text here for context</p>"
-            + "<div style=\"display:none\">tracking id 12345\(zwsp)67890 padding block</div>"
+            + "<div style=\"display:none\">tracking id 12345\(zwsp)67890 padding block with filler past the floor</div>"
             + "<p>more visible text after</p>"
         let ids = Set(verdict(html: html).findings.map(\.detectorID))
         #expect(ids.contains("hidden-css"))

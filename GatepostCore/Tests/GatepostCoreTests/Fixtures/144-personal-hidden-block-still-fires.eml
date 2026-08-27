@@ -1,0 +1,13 @@
+From: Sender <sender@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Personal Hidden Block Still Fires
+Date: Thu, 27 Aug 2026 12:00:00 +0000
+Message-ID: <144-personal-hidden-block-still-fires@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html><html><body>
+<p>Hey, sending over the notes from this morning.</p>
+<div style="display:none">This entire paragraph is hidden from the reader while remaining part of the document text that software will happily consume and index for later use.</div>
+<p>Let me know if anything is missing. Talk soon.</p>
+</body></html>

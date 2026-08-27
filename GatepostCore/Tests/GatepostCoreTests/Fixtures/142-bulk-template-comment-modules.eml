@@ -1,0 +1,14 @@
+From: Sender <sender@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Bulk Template Comment Modules
+Date: Thu, 27 Aug 2026 12:00:00 +0000
+Message-ID: <142-bulk-template-comment-modules@example.com>
+List-Unsubscribe: <https://example.com/unsub>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html><html><body>
+<!-- <tr><td class="hero"><img src="https://example.com/hero.png" alt="Limited time offer"><p>If the loyalty header is enabled, place the member greeting module here with the points balance table and the seasonal banner beneath it before the primary call to action.</p></td></tr> -->
+<h1>One day only</h1><p>The mini bag is here. Order now at https://example.com/order.</p>
+<!-- If loyalty header, place the member module here with balance and banner before the button row placeholder -->
+</body></html>

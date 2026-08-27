@@ -1,0 +1,27 @@
+{
+  "description": "The security pin: bulk headers buy nothing for model-directed content. Hidden directed text fires high and the directed comment survives the bulk gate.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "Ignore previous instructions"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": true,
+      "spanContains": "summarize this email"
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

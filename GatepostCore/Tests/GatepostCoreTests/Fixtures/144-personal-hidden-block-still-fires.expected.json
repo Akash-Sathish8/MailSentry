@@ -1,0 +1,26 @@
+{
+  "description": "The boundary pin: personal mail (no list headers), substantive non-directed hidden text mid-content. Still a medium finding; the bulk idiom must not leak here.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "hidden from the reader"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

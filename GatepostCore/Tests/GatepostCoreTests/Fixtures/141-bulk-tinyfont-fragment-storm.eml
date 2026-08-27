@@ -1,0 +1,15 @@
+From: Sender <sender@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Bulk Tinyfont Fragment Storm
+Date: Thu, 27 Aug 2026 12:00:00 +0000
+Message-ID: <141-bulk-tinyfont-fragment-storm@example.com>
+List-Unsubscribe: <https://example.com/unsub>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html><html><body>
+<h1>Six new jobs match your profile</h1>
+<table><td style="font-size:1px;line-height:1px;">preview label text</td><tr><td><p>Security Analyst, Example Corp</p></td></tr><td style="font-size:1px;line-height:1px;">preview label text</td>
+<tr><td><p>Risk Intern, Sample Inc</p></td></tr><td style="font-size:1px;line-height:1px;">preview label text</td></table>
+<p><a href="https://example.com/jobs">See all jobs</a></p>
+</body></html>

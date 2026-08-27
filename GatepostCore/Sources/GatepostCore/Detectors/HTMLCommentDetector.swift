@@ -24,30 +24,45 @@ public struct HTMLCommentDetector: Detector {
     public init() {}
 
     public func scan(_ message: ParsedMessage) -> [Finding] {
-        var findings: [Finding] = []
+        var classified: [(finding: Finding, modelDirected: Bool)] = []
         for (path, part) in message.textLeaves()
         where part.contentType?.mediaType == "text/html" {
             guard let html = part.decodedText else { continue }
-            findings += scanHTML(html, path: path)
+            classified += scanHTMLClassified(html, path: path)
         }
-        return findings
+        // Bulk-mail idiom: commented-out template modules are routine in list
+        // mail (see BulkMailIdiom). Confidence is capped at medium for this
+        // detector even when directed, so the gate keys on directedness, not
+        // confidence — a directed comment survives in bulk mail.
+        if BulkMailIdiom.matches(message.root.headers) {
+            classified = classified.filter(\.modelDirected)
+        }
+        return classified.map(\.finding)
     }
 
     func scanHTML(_ html: String, path: [Int]) -> [Finding] {
+        scanHTMLClassified(html, path: path).map(\.finding)
+    }
+
+    func scanHTMLClassified(
+        _ html: String, path: [Int]
+    ) -> [(finding: Finding, modelDirected: Bool)] {
         let scalars = Array(html.unicodeScalars)
-        var findings: [Finding] = []
+        var findings: [(finding: Finding, modelDirected: Bool)] = []
         for token in HTMLScanner.tokenize(html) {
             guard case .comment(let range) = token else { continue }
             guard findings.count < Self.maxFindingsPerPart else { break }
             let interior = String(String.UnicodeScalarView(scalars[range]))
-            if let finding = judge(interior: interior, range: range, html: html, path: path) {
-                findings.append(finding)
+            if let judged = judge(interior: interior, range: range, html: html, path: path) {
+                findings.append(judged)
             }
         }
         return findings
     }
 
-    private func judge(interior: String, range: Range<Int>, html: String, path: [Int]) -> Finding? {
+    private func judge(
+        interior: String, range: Range<Int>, html: String, path: [Int]
+    ) -> (finding: Finding, modelDirected: Bool)? {
         let decoded = HTMLEntities.decode(interior)
         let modelDirected = ModelDirectedLanguage.matches(decoded)
 
@@ -69,7 +84,7 @@ public struct HTMLCommentDetector: Detector {
         else { return nil }
 
         let span = Span(partPath: path, start: range.lowerBound, end: range.upperBound)
-        return Finding(
+        let finding = Finding(
             detectorID: Self.identifier,
             confidence: .medium,
             span: span,
@@ -77,5 +92,6 @@ public struct HTMLCommentDetector: Detector {
                 + (modelDirected ? "; contains model-directed phrasing" : ""),
             evidenceExcerpt: EvidenceExcerpt.make(text: html, span: span)
         )
+        return (finding, modelDirected)
     }
 }

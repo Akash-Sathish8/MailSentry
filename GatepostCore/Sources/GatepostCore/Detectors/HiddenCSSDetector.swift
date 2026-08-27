@@ -32,6 +32,10 @@ public struct HiddenCSSDetector: Detector {
     /// (padding stripped) — real preheaders bury a ~60-char teaser under
     /// hundreds of invisible padding scalars, which must not push them over.
     static let preheaderMaxLength = 300
+    /// Non-directed hidden fragments under this floor are layout scraps, not
+    /// payloads — live survey 2026-08-27: LinkedIn ships six 12-18-char
+    /// tiny-font labels per message. Model-directed text fires at ANY length.
+    static let nonDirectedMinLength = 40
 
     public init() {}
 
@@ -52,6 +56,16 @@ public struct HiddenCSSDetector: Detector {
             let result = scanHTMLDetailed(html, path: path)
             findings += result.findings
             benignHiddenSpans += result.benignHiddenSpans
+        }
+        // Bulk-mail idiom: non-directed hidden content in list mail is design,
+        // not smuggling (see BulkMailIdiom). Demoted findings join the benign
+        // spans so the sanitizer still strips them from agent-facing copies.
+        if BulkMailIdiom.matches(message.root.headers) {
+            let kept = findings.filter { $0.confidence == .high }
+            benignHiddenSpans += findings
+                .filter { $0.confidence != .high }
+                .map(\.span)
+            findings = kept
         }
         return (findings, benignHiddenSpans)
     }
@@ -260,6 +274,12 @@ public struct HiddenCSSDetector: Detector {
         if region.start >= lastVisibleTextEnd
             && meaningfulText.count <= Self.preheaderMaxLength
             && !modelDirected {
+            return nil
+        }
+
+        // Fragment floor: non-directed scraps this small are layout labels
+        // ("View in browser", spacer text), not a place instructions fit.
+        if !modelDirected && meaningfulText.count < Self.nonDirectedMinLength {
             return nil
         }
 
