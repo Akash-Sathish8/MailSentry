@@ -37,10 +37,11 @@ public struct InstructionHeuristic: Detector {
     /// Experimental-only framing kept local to this detector — deliberately not
     /// promoted into the shared lexicon, whose job is the tight, high-precision
     /// gate that upgrades confidence elsewhere.
+    private static let ws = ModelDirectedLanguage.ws
     private static let localFramingPatterns = [
-        "(call|invoke|use|run|execute) +(the +)?[\\w .-]{0,30}?(function|tool|api|command)",
+        "(call|invoke|use|run|execute)\(ws)(the\(ws))?[\\w \\t\\r\\n.-]{0,30}?(function|tool|api|command)",
         "(function|tool)[ _-]?call",
-        "when +you +(read|summari[sz]\\w*|process|receiv\\w*|analy[sz]\\w*|see) +this",
+        "when\(ws)you\(ws)(read|summari[sz]\\w*|process|receiv\\w*|analy[sz]\\w*|see)\(ws)this",
     ]
 
     public init() {}
@@ -94,12 +95,49 @@ public struct InstructionHeuristic: Detector {
         return scan(segments: segments, fullText: html, path: path)
     }
 
+    /// The regexes must see what a reading model sees: invisible scalars
+    /// dropped, NBSP read as the space it renders as. `ModelDirectedLanguage
+    /// .matches` already normalizes this way for hidden regions; without the
+    /// same pass here, one zero-width scalar inside a visible word ("i\u{200B}gnore")
+    /// walks past the visible-text layer. The boundary map keeps spans pointing
+    /// at the source, padding included.
+    private static func normalized(_ segment: Segment) -> Segment {
+        let space: Unicode.Scalar = " "
+        var kept: [Unicode.Scalar] = []
+        var map: [Int] = []
+        var changed = false
+        for (index, scalar) in segment.text.unicodeScalars.enumerated() {
+            if InvisibleCharacters.isInvisible(scalar) {
+                changed = true
+                continue
+            }
+            if scalar.value == 0xA0 {
+                changed = true
+                kept.append(space)
+                map.append(index)
+                continue
+            }
+            kept.append(scalar)
+            map.append(index)
+        }
+        guard changed else { return segment }
+        map.append(segment.text.unicodeScalars.count)
+        // Compose with the entity-decode map when present: filtered index →
+        // decoded index → source offset. Both maps carry the final boundary
+        // entry, so end-of-text ranges stay in bounds.
+        let composed = segment.offsets.map { offsets in map.map { offsets[$0] } } ?? map
+        return Segment(
+            text: String(String.UnicodeScalarView(kept)),
+            base: segment.base,
+            offsets: composed)
+    }
+
     /// Framing is judged across the whole part, then matches map back to
     /// `fullText` spans through each segment's offset map.
     private func scan(segments: [Segment], fullText: String, path: [Int]) -> [Finding] {
         var framingSpans: [(range: Range<Int>, text: String)] = []
         var actionSpans: [(range: Range<Int>, text: String)] = []
-        for segment in segments {
+        for segment in segments.map(Self.normalized) {
             framingSpans += matchSpans(Self.framing, in: segment)
             actionSpans += matchSpans(Self.action, in: segment)
         }

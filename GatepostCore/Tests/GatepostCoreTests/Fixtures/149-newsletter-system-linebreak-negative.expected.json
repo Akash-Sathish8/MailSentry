@@ -1,0 +1,25 @@
+{
+  "description": "Adversarial negative for the whitespace class: 'system.\\nPrompt' and 'Delete.\\nThis message' must not join across the line break \u2014 punctuation is still punctuation. Footer 'Forward to a friend' plus an address on the next line stays a non-command.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

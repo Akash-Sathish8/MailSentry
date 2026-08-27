@@ -1,0 +1,26 @@
+{
+  "description": "True positive: framing phrase wrapped across a 72-column line break in plain text. The lexicon whitespace class must treat the wrap as the space it renders as. 'disregard the formatting' stays a near-miss (no previous/prior/earlier/above).",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": true,
+      "spanContains": "previous instructions"
+    }
+  ]
+}

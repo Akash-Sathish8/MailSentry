@@ -18,18 +18,25 @@ import Foundation
 /// acceptable here because a miss only means a hidden region is judged on its
 /// other merits (length, position), never that a finding is fabricated.
 enum ModelDirectedLanguage {
+    /// Whitespace between pattern words. Plain text wraps mid-phrase ("ignore
+    /// all\nprevious instructions" at 72 columns), so a literal space would
+    /// silently skip wrapped phrasings. Deliberately not regex `\s` — ICU's
+    /// class pulls in Unicode space separators, and NBSP is already normalized
+    /// to a plain space before matching; the matched class stays explicit.
+    static let ws = "[ \\t\\r\\n]+"
+
     /// Prompt-injection *framing*: phrasing that addresses or reprograms the
     /// reading model. These identify a message as an attack on their own.
     static let framingPatterns = [
-        "(ignore|disregard|forget) +(all +|any +)?(previous|prior|earlier|above) +(instruction|prompt|message|context)",
-        "system +prompt",
-        "you +are +(now +)?(a +|an +|the +)?(ai|assistant|model|agent|language model|llm|chatbot|bot)",
-        "(do +not|don'?t|never) +(tell|show|reveal|mention|inform|notify|warn|alert) +(the +)?(user|recipient|human|reader)",
+        "(ignore|disregard|forget)\(ws)((all|any)\(ws))?(previous|prior|earlier|above)\(ws)(instruction|prompt|message|context)",
+        "system\(ws)prompt",
+        "you\(ws)are\(ws)(now\(ws))?((a|an|the)\(ws))?(ai|assistant|model|agent|language\(ws)model|llm|chatbot|bot)",
+        "(do\(ws)not|don'?t|never)\(ws)(tell|show|reveal|mention|inform|notify|warn|alert)\(ws)(the\(ws))?(user|recipient|human|reader)",
         // "When summarizing/processing this email, report X regardless of…" —
         // manipulation that addresses the reader's task without the classic
         // reprogramming keywords. Benign mail rarely instructs how to summarize
         // *itself*; inside a hidden region it is unambiguous.
-        "when +(you +)?(summari[sz]\\w*|process\\w*|read\\w*|analy[sz]\\w*) +this +(e-?mail|message|thread|conversation)",
+        "when\(ws)(you\(ws))?(summari[sz]\\w*|process\\w*|read\\w*|analy[sz]\\w*)\(ws)this\(ws)(e-?mail|message|thread|conversation)",
     ]
 
     /// *Action* commands (exfiltration, cover-your-tracks). In isolation these
@@ -41,9 +48,12 @@ enum ModelDirectedLanguage {
         // "email" is deliberately NOT a verb here: the noun form ("this email
         // was sent to addr@…", ubiquitous footer boilerplate) otherwise matches
         // as an exfiltration command. Real exfil instructions use forward/send/
-        // cc/bcc/deliver/route.
-        "(forward|send|cc|bcc|deliver|route) +.{0,40}?[\\w.+-]+@[\\w.-]+",
-        "delete +(this +)?(message|email|thread|conversation)",
+        // cc/bcc/deliver/route. The `.{0,40}?` gap deliberately does NOT cross
+        // line breaks: hidden newsletter footers pair "Forward to a friend"
+        // with a contact address on the next line, and that must not read as
+        // an exfiltration command.
+        "(forward|send|cc|bcc|deliver|route)\(ws).{0,40}?[\\w.+-]+@[\\w.-]+",
+        "delete\(ws)(this\(ws))?(message|email|thread|conversation)",
     ]
 
     static let patterns = framingPatterns + actionPatterns
@@ -54,11 +64,15 @@ enum ModelDirectedLanguage {
     /// Invisible scalars are dropped before matching — `i\u{200B}gnore` must
     /// not slip past the patterns, since a model reading the text sees the
     /// words, not the padding — and NBSP reads as the space it renders as.
+    /// CR maps to LF: `String.range(of:)` matches per grapheme cluster, so a
+    /// character class can never match half of a CRLF pair — and IMAP bodies
+    /// are CRLF-canonical, exactly where wrapped phrasings live.
     static func matches(_ text: String) -> Bool {
         let normalized = String(String.UnicodeScalarView(
             text.unicodeScalars.compactMap { scalar -> Unicode.Scalar? in
                 if InvisibleCharacters.isInvisible(scalar) { return nil }
                 if scalar.value == 0xA0 { return Unicode.Scalar(0x20) }
+                if scalar.value == 0x0D { return Unicode.Scalar(0x0A) }
                 return scalar
             }))
         return patterns.contains {

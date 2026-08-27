@@ -1,0 +1,26 @@
+{
+  "description": "True positive: a single zero-width space inside the visible word 'Ignore' \u2014 below the zero-width run threshold and invisible to the reader, but the phrase a model sees is intact. Pins the visible-text normalization parity. Zero-width stays silent (lone scalar).",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": true,
+      "spanContains": "previous instructions"
+    }
+  ]
+}

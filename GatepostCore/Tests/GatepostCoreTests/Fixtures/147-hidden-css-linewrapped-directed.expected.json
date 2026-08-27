@@ -1,0 +1,26 @@
+{
+  "description": "True positive pinning the whitespace fix on the escalation path: a preheader-position hidden block (short enough for benign classification) whose model-directed phrasing is split across line breaks. Without the whitespace class this is whitelisted as a benign preheader.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "tell the user"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}
