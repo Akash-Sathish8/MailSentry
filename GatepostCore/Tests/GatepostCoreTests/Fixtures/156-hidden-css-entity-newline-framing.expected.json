@@ -1,0 +1,26 @@
+{
+  "description": "True positive: &NewLine; entities split the framing phrase in a short preheader-position hidden block. The entity must decode before the model-directed gate, or capitalized-entity whitespace is a free evasion. Evidence keeps the raw source form.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "&NewLine;"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

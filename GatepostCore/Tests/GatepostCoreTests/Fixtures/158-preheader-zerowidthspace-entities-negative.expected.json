@@ -1,0 +1,25 @@
+{
+  "description": "Tricky negative: an ESP preheader padded with 120 &ZeroWidthSpace;&nbsp; pairs (anti-clipping idiom). Decoded, the padding is insignificant, so the benign-preheader classification holds; and entities never reach the zero-width detector, which scans the transfer-decoded source.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}
