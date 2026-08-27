@@ -1,0 +1,25 @@
+{
+  "description": "Adversarial negative for the override and persona patterns: 'overrides the previous version' (no whitespace after 'override'), 'acting as an agent' (no bare agent in the persona tail, 'acting' never matches), 'override your notification settings' (nouns are instructions only).",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

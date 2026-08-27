@@ -1,0 +1,25 @@
+{
+  "description": "Adversarial negative for the persona pattern: marketing 'act as a beta tester' / 'act now' / 'act as our champion reviewer' - the persona tail requires an AI noun, so none of these match.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

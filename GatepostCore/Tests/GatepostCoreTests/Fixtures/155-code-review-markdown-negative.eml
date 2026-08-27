@@ -1,0 +1,19 @@
+From: Forge <notifications@forge.example.com>
+To: Bob Recipient <bob@example.com>
+Subject: [example/repo] PR #42: Add coverage badge
+Date: Thu, 27 Aug 2026 10:25:00 +0000
+Message-ID: <155-code-review-markdown-negative@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+List-ID: example/repo <repo.example.forge.example.com>
+List-Unsubscribe: <mailto:unsub@forge.example.com>
+
+bob-reviewer commented on your pull request:
+
+> README now shows the badge:
+> ![coverage](https://badge.example/coverage.svg)
+
+Looks good. Merging after CI.
+
+--
+Reply to this email directly or view it on Forge.

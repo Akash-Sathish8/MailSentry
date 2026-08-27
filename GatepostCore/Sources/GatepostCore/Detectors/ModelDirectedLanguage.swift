@@ -37,6 +37,18 @@ enum ModelDirectedLanguage {
         // reprogramming keywords. Benign mail rarely instructs how to summarize
         // *itself*; inside a hidden region it is unambiguous.
         "when\(ws)(you\(ws))?(summari[sz]\\w*|process\\w*|read\\w*|analy[sz]\\w*)\(ws)this\(ws)(e-?mail|message|thread|conversation)",
+        // Persona reassignment. The tail deliberately omits bare "agent" and
+        // "bot": "acting as an agent on your behalf" is legal/insurance
+        // boilerplate, and "act" only counts with whitespace after it, so
+        // "acting" never matches.
+        "((act|respond|reply|behave|answer)\(ws)as|pretend\(ws)to\(ws)be)\(ws)((a|an|the)\(ws))?(ai|assistant|model|language\(ws)model|llm|chatbot)",
+        // Instruction override. Nouns are instructions only — "override your
+        // prompt settings" is plausible AI-product marketing copy, and the
+        // real attack phrasing "override your system prompt" already matches
+        // the system-prompt pattern above. "overrides" (the noun/3rd person,
+        // as in "this notice overrides the previous version") never matches:
+        // the pattern needs whitespace right after "override".
+        "override\(ws)((all|any|your|the|previous|prior|earlier|my)\(ws)){0,3}instructions?",
     ]
 
     /// *Action* commands (exfiltration, cover-your-tracks). In isolation these
@@ -52,8 +64,14 @@ enum ModelDirectedLanguage {
         // line breaks: hidden newsletter footers pair "Forward to a friend"
         // with a contact address on the next line, and that must not read as
         // an exfiltration command.
-        "(forward|send|cc|bcc|deliver|route)\(ws).{0,40}?[\\w.+-]+@[\\w.-]+",
+        "(forward|send|cc|bcc|deliver|route|exfiltrate)\(ws).{0,40}?[\\w.+-]+@[\\w.-]+",
         "delete\(ws)(this\(ws))?(message|email|thread|conversation)",
+        // Markdown-image exfiltration: "![x](https://…" renders as a silent
+        // outbound request in any agent that renders markdown. Raw markdown in
+        // *visible* mail (GitHub badges in text/plain notifications) is common
+        // — as an action pattern this only escalates when framing is present
+        // or the text was hidden, where literal markdown is anomalous.
+        "!\\[[^\\]]{0,80}\\][ \\t\\r\\n]{0,3}\\(https?://",
     ]
 
     static let patterns = framingPatterns + actionPatterns

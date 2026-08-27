@@ -1,0 +1,26 @@
+{
+  "description": "True positive: persona-reassignment phrasing ('respond as an AI assistant') in a short preheader-position hidden block. Without the persona pattern this is whitelisted as a benign preheader.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "Respond as"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}
