@@ -1,0 +1,25 @@
+{
+  "description": "Whitespace-gap negative: twenty combining grapheme joiners (Set A) each separated by a space - the classic preheader spacer storm. Gaps are whitespace, not significant characters, so no cluster forms and nothing fires.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

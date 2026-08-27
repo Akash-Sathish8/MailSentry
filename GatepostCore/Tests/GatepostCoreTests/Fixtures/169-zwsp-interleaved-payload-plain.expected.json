@@ -1,0 +1,26 @@
+{
+  "description": "True positive: a zero-width space woven between every character of a payload sentence. Each is a length-1 run that evades the run>=3 rule, but the cluster (single significant-char gaps, dozens of Set-A invisibles) fires medium via the density rule.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": true,
+      "spanContains": "ZWSP"
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+From: Build Notifier <build@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Asset URLs for review
+Date: Thu, 27 Aug 2026 14:20:00 +0000
+Message-ID: <173-zwsp-url-hints-many-negative@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Ten zero-width break hints sit inside these long asset URLs:
+
+https://cdn.example.com/assets/v0/bundle​chunk​part.js
+https://cdn.example.com/assets/v1/bundle​chunk​part.js
+https://cdn.example.com/assets/v2/bundle​chunk​part.js
+https://cdn.example.com/assets/v3/bundle​chunk​part.js
+https://cdn.example.com/assets/v4/bundle​chunk​part.js
+
+They help clients wrap the URLs without breaking them.

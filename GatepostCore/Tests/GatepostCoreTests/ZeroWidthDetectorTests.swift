@@ -73,6 +73,48 @@ struct ZeroWidthDetectorTests {
         #expect(withRun.first?.confidence == .high)
     }
 
+    @Test("Interleaved Set-A invisibles fire medium at the density threshold")
+    func densityFires() {
+        // ZWSP between every character: the run rule sees only length-1 runs,
+        // but 18 of them with single significant-character gaps is one cluster.
+        let payload = Array("wire4471toacct9917x").map(String.init).joined(separator: "\u{200B}")
+        let result = findings(in: "note: \(payload)")
+        #expect(result.count == 1)
+        #expect(result.first?.confidence == .medium)
+        #expect(result.first?.summary.contains("interleaved") == true)
+    }
+
+    @Test("Seven interleaved invisibles stay under the density threshold")
+    func densityUnderThreshold() {
+        let word = Array("abcdefgh").map(String.init).joined(separator: "\u{200B}")
+        #expect(findings(in: "x \(word) y").isEmpty)
+    }
+
+    @Test("Spacer idioms never cluster: gaps must be significant")
+    func densitySpacersSilent() {
+        // The classic preheader spacer: lone CGJs separated by spaces.
+        let spacer = Array(repeating: "\u{034F}", count: 20).joined(separator: " ")
+        #expect(findings(in: spacer).isEmpty)
+        // ZWSP soft-break hints several characters apart in a long URL.
+        let url = "https://example.com/" + Array(repeating: "path\u{200B}", count: 10).joined()
+        #expect(findings(in: url).isEmpty)
+    }
+
+    @Test("A Set-B interleave (Persian ZWNJ) is never counted")
+    func densitySetBSilent() {
+        let zwnj = Array(repeating: "ن", count: 12).joined(separator: "\u{200C}")
+        #expect(findings(in: zwnj).isEmpty)
+    }
+
+    @Test("A hard run and an interleave in the same text both fire")
+    func runAndClusterTogether() {
+        let cluster = Array("exfiltrated").map(String.init).joined(separator: "\u{200B}")
+        let result = findings(in: "x\u{200B}\u{200B}\u{200B}y then \(cluster)")
+        #expect(result.count == 2)
+        #expect(result.contains { $0.confidence == .high })
+        #expect(result.contains { $0.confidence == .medium })
+    }
+
     @Test("Findings per part are capped with a rollup summary")
     func findingsCap() {
         // Each separated run of 3 fires; 50 of them exceed the per-part cap.

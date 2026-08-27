@@ -1,0 +1,25 @@
+{
+  "description": "Long-gap negative: ten zero-width spaces used as soft line-break hints inside long URLs, each separated by several significant characters. Gaps exceed the cluster max, so the singles never coalesce past the density floor.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

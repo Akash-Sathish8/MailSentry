@@ -6,13 +6,17 @@ import Foundation
 /// region made only of them is spacing, and thresholds ("substantive",
 /// "instruction-length", "beyond descriptive length") must count what remains.
 enum SignificantText {
+    /// A scalar a reader perceives as content: not invisible, not NBSP, not
+    /// whitespace.
+    static func isSignificant(_ scalar: Unicode.Scalar) -> Bool {
+        !InvisibleCharacters.isInvisible(scalar)
+            && scalar.value != 0xA0
+            && !CharacterSet.whitespacesAndNewlines.contains(scalar)
+    }
+
     /// Scalars left after dropping invisibles, NBSP, and whitespace.
     static func scalars(in text: String) -> [Unicode.Scalar] {
-        text.unicodeScalars.filter { scalar in
-            !InvisibleCharacters.isInvisible(scalar)
-                && scalar.value != 0xA0
-                && !CharacterSet.whitespacesAndNewlines.contains(scalar)
-        }
+        text.unicodeScalars.filter(isSignificant)
     }
 
     static func string(in text: String) -> String {

@@ -1,0 +1,25 @@
+{
+  "description": "Key density-rule negative: some ESPs pepper the hidden preheader teaser with zero-width spaces to defeat inbox preview clipping. It sits in a benign hidden preheader, so MessageScanner reconciliation drops any zero-width finding contained in it; hidden-css classifies the preheader as benign. Nothing fires.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

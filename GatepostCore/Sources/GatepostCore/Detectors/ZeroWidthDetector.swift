@@ -25,6 +25,19 @@ public struct ZeroWidthDetector: Detector {
     /// findings list (each finding persists an excerpt).
     static let maxFindingsPerPart = 32
 
+    /// Interspersed-invisible density rule: one Set-A invisible woven between
+    /// every character or two defeats the run rule while hiding just as much.
+    /// Short (1–2) non-firing runs whose gaps are 1–2 *significant* scalars
+    /// cluster together; a cluster carrying ≥8 Set-A invisibles fires at
+    /// medium. The gap rule is what keeps every legitimate spacer idiom
+    /// silent: newsletter CGJ/ZWSP padding sits between spaces and NBSPs (gaps
+    /// are not significant), URL soft-break hints sit several characters apart
+    /// (gaps too long), and Persian ZWNJ / emoji ZWJ / soft hyphens are Set B
+    /// — never counted, so a Set-B interleave stays quiet by design (ZWNJ
+    /// between every pair of letters is how Persian morphology is written).
+    static let densityMinCount = 8
+    static let densityMaxGap = 2
+
     public init() {}
 
     public func scan(_ message: ParsedMessage) -> [Finding] {
@@ -39,6 +52,7 @@ public struct ZeroWidthDetector: Detector {
     func scanLeaf(text: String, path: [Int]) -> [Finding] {
         let scalars = Array(text.unicodeScalars)
         var runs: [(start: Int, end: Int, confidence: Confidence)] = []
+        var shortRuns: [(start: Int, end: Int, setACount: Int)] = []
 
         var i = 0
         while i < scalars.count {
@@ -49,12 +63,16 @@ public struct ZeroWidthDetector: Detector {
             let start = i
             var hasTagSmuggling = false
             var overrideCount = 0
+            var setACount = 0
             while i < scalars.count && InvisibleCharacters.isInvisible(scalars[i]) {
                 if InvisibleCharacters.smuggledASCII(of: scalars[i]) != nil {
                     hasTagSmuggling = true
                 }
                 if InvisibleCharacters.isBidiOverride(scalars[i]) {
                     overrideCount += 1
+                }
+                if InvisibleCharacters.isAlwaysSuspicious(scalars[i]) {
+                    setACount += 1
                 }
                 i += 1
             }
@@ -66,6 +84,8 @@ public struct ZeroWidthDetector: Detector {
                 runs.append((start, i, .high))
             } else if overrideCount > 0 {
                 runs.append((start, i, .medium))
+            } else if i - start <= 2 {
+                shortRuns.append((start, i, setACount))
             }
         }
 
@@ -78,6 +98,39 @@ public struct ZeroWidthDetector: Detector {
                 break
             }
             findings.append(makeFinding(run: run, scalars: scalars, text: text, path: path, suffix: ""))
+        }
+
+        // Second pass: cluster the short runs whose gaps are short and fully
+        // significant, count the Set-A invisibles they carry (see the
+        // densityMinCount note).
+        var clusters: [(start: Int, end: Int, count: Int)] = []
+        var open: (start: Int, end: Int, count: Int)?
+        for run in shortRuns {
+            if let cluster = open,
+               run.start - cluster.end <= Self.densityMaxGap,
+               scalars[cluster.end..<run.start].allSatisfy(SignificantText.isSignificant) {
+                open = (cluster.start, run.end, cluster.count + run.setACount)
+            } else {
+                if let cluster = open { clusters.append(cluster) }
+                open = (run.start, run.end, run.setACount)
+            }
+        }
+        if let cluster = open { clusters.append(cluster) }
+
+        for cluster in clusters where cluster.count >= Self.densityMinCount {
+            guard findings.count < Self.maxFindingsPerPart else { break }
+            let span = Span(partPath: path, start: cluster.start, end: cluster.end)
+            let names = Set(scalars[cluster.start..<cluster.end]
+                .filter(InvisibleCharacters.isAlwaysSuspicious)
+                .map { InvisibleCharacters.name(of: $0) })
+                .sorted().joined(separator: ", ")
+            findings.append(Finding(
+                detectorID: Self.identifier,
+                confidence: .medium,
+                span: span,
+                summary: "\(cluster.count) invisible characters interleaved with visible text: \(names)",
+                evidenceExcerpt: EvidenceExcerpt.make(text: text, span: span)
+            ))
         }
         return findings
     }

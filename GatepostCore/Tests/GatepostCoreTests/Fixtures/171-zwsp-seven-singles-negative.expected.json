@@ -1,0 +1,25 @@
+{
+  "description": "Threshold negative: exactly seven interleaved zero-width spaces, one below the density minimum of eight. Stays silent - the tail of real interleave attacks is long, so the floor is set where benign short encoder artifacts sit.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}
