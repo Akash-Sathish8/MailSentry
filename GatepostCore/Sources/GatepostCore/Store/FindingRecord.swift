@@ -15,6 +15,10 @@ public struct FindingRecord: Codable, Equatable, Sendable {
     /// Bump when the on-disk shape changes; the app and extension are updated
     /// together but records outlive both.
     public var schemaVersion: Int
+    /// The detection rule set (`MessageScanner.detectorSuiteVersion`) that
+    /// produced this record. Absent on records written before the field
+    /// existed; a nil here means "some suite before 2".
+    public var detectorSuiteVersion: Int?
     public var id: UUID
     public var messageIDHeader: String?
     public var subject: String?
@@ -33,7 +37,8 @@ public struct FindingRecord: Codable, Equatable, Sendable {
     public var source: Source
 
     public init(
-        schemaVersion: Int = 2,
+        schemaVersion: Int = 3,
+        detectorSuiteVersion: Int? = MessageScanner.detectorSuiteVersion,
         id: UUID = UUID(),
         messageIDHeader: String?,
         subject: String?,
@@ -48,6 +53,7 @@ public struct FindingRecord: Codable, Equatable, Sendable {
         source: Source = .mailExtension
     ) {
         self.schemaVersion = schemaVersion
+        self.detectorSuiteVersion = detectorSuiteVersion
         self.id = id
         self.messageIDHeader = messageIDHeader
         self.subject = subject
@@ -63,7 +69,7 @@ public struct FindingRecord: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, messageIDHeader, subject, sender, receivedAt, scannedAt
+        case schemaVersion, detectorSuiteVersion, id, messageIDHeader, subject, sender, receivedAt, scannedAt
         case messageFingerprint, recommendedAction, findings
         case sanitizedEvidenceExcerpt, rawExcerpt, source
     }
@@ -74,6 +80,8 @@ public struct FindingRecord: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        // Absent on schema-1/2 records: nil means "some suite before 2".
+        detectorSuiteVersion = try container.decodeIfPresent(Int.self, forKey: .detectorSuiteVersion)
         id = try container.decode(UUID.self, forKey: .id)
         messageIDHeader = try container.decodeIfPresent(String.self, forKey: .messageIDHeader)
         subject = try container.decodeIfPresent(String.self, forKey: .subject)

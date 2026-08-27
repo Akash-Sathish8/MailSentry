@@ -4,6 +4,15 @@ import Foundation
 /// one `Verdict`. The extension adapter and the fixture corpus runner both go
 /// through this type, so what ships is what the tests exercise.
 public struct MessageScanner: Sendable {
+    /// Identifies the detection rule set that produced a verdict. Bump on any
+    /// change to firing behavior so a record persisted by an older suite can
+    /// be told apart from a fresh one — a message flagged clean by suite 1
+    /// may flag under suite 2, and a stale verdict should be re-scannable, not
+    /// silently trusted. 1 = everything shipped before the pre-submission
+    /// accuracy pass; 2 = whitespace-robust lexicon, expanded patterns and
+    /// entities, clip/scale hiders, bidi overrides, invisible-density rule.
+    public static let detectorSuiteVersion = 2
+
     /// Single source of truth for what runs in production.
     public static var defaultDetectors: [any Detector] {
         [ZeroWidthDetector(), HiddenCSSDetector(), HTMLCommentDetector(),

@@ -123,6 +123,35 @@ struct FindingStoreTests {
         #expect(record.rawExcerpt != nil)
         #expect((record.rawExcerpt?.count ?? 0) <= EvidenceExcerpt.maxLength)
     }
+
+    @Test("Fresh records carry the current schema and detector-suite version")
+    func recordStampsVersions() throws {
+        let record = sampleRecord()
+        #expect(record.schemaVersion == 3)
+        #expect(record.detectorSuiteVersion == MessageScanner.detectorSuiteVersion)
+    }
+
+    @Test("A schema-2 record with no detector-suite version still decodes")
+    func decodesPreStampRecord() throws {
+        // A record exactly as an earlier build wrote it: schemaVersion 2, no
+        // detectorSuiteVersion, no source. It must load with the field nil,
+        // not fail the whole decode.
+        let legacy = """
+        {
+          "schemaVersion": 2,
+          "id": "1B4E28BA-2FA1-11D2-883F-0016D3CCA427",
+          "scannedAt": 0,
+          "messageFingerprint": "abc123",
+          "recommendedAction": "markSuspicious",
+          "findings": [],
+          "sanitizedEvidenceExcerpt": "x"
+        }
+        """
+        let decoded = try JSONDecoder().decode(FindingRecord.self, from: Data(legacy.utf8))
+        #expect(decoded.schemaVersion == 2)
+        #expect(decoded.detectorSuiteVersion == nil)
+        #expect(decoded.source == .mailExtension)
+    }
 }
 
 struct ActionPlanTests {
