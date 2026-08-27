@@ -22,9 +22,9 @@ final class SettingsModel {
 
     static let detectors: [DetectorInfo] = [
         .init(id: "zero-width", name: "Invisible characters",
-              description: "Runs of zero-width and other invisible code points in text.", experimental: false),
+              description: "Runs of zero-width and other invisible code points, invisible characters woven between text, and directional-override characters.", experimental: false),
         .init(id: "hidden-css", name: "CSS-hidden text",
-              description: "Text hidden with display:none, off-screen positioning, or zero size.", experimental: false),
+              description: "Text hidden with display:none, off-screen positioning, zero size, or clipped to nothing.", experimental: false),
         .init(id: "html-comment", name: "Hidden HTML comment",
               description: "HTML comments containing instruction-length natural language.", experimental: false),
         .init(id: "hidden-attribute", name: "Hidden attribute text",

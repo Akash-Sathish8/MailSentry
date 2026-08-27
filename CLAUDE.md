@@ -23,14 +23,15 @@ Project brief for the coding agent. Read fully before writing any code. This fil
 ## Hard scope: v1 (build ONLY this)
 
 ### Detection (5 detectors, no more)
-1. **ZeroWidthDetector** — runs of U+200B, U+200C, U+200D, U+FEFF, U+2060 (and other invisible/control code points) in text content. High confidence.
-2. **HiddenCSSDetector** — inline-style hidden text in HTML parts: `display:none`, `visibility:hidden`, `opacity:0`, `font-size:0` or `1px`, extreme off-screen positioning (`left:-9999px` etc.), zero-sized containers. Inline styles + `<style>` blocks with simple selectors only. NO full CSS cascade evaluation. High confidence when text inside the hidden region is substantive.
+1. **ZeroWidthDetector** — runs of U+200B, U+200C, U+200D, U+FEFF, U+2060 (and other invisible/control code points) in text content, high confidence. Also, at medium confidence: LRO/RLO directional-override characters (U+202D/U+202E, display-order spoofing) at any length, and an interspersed-invisible density rule (≥8 Set-A invisibles woven between significant characters, defeating the run rule).
+2. **HiddenCSSDetector** — inline-style hidden text in HTML parts: `display:none`, `visibility:hidden`, `opacity:0`, `font-size:0` or `1px` (incl. `font:` shorthand), extreme off-screen positioning (`left:-9999px` etc.), zero-sized containers, zero-area `clip: rect(…)` with absolute/fixed position, `clip-path: inset(≥50%)`/`circle(0)`, and `transform: scale(0)`. Inline styles + `<style>` blocks with simple selectors only. NO full CSS cascade evaluation (these are still declaration-list checks, not computed styles). High confidence when text inside the hidden region is substantive.
 3. **HTMLCommentDetector** — HTML comments containing instruction-length natural-language text (threshold-based; short conditional comments and MSO comments are benign and common). Medium confidence.
 4. **HiddenAttributeDetector** — abnormally long `alt`, `title`, `aria-label` values (far beyond descriptive length). Medium confidence.
 5. **InstructionHeuristic** — pattern-based detection of model-directed phrasing ("ignore previous instructions", "you are an assistant", "do not tell the user", tool/function-call mentions). **Always labeled experimental / low confidence in UI.** Regex alone is known-unreliable for this; that's fine — it's a hint layer, replaced by an on-device model in v1.1.
 
 ### Explicitly OUT of v1 (do not build, do not stub)
 - Homoglyph/confusable detection in body text
+- Bidi *embedding*/isolate detection (U+202A–202C, U+2066–2069) — proper RTL mail uses these; only the LRO/RLO *overrides* are detected (see detector 1)
 - Full CSS cascade / computed-style evaluation ("color ≈ background" is postponed)
 - Foundation Models / any ML inference
 - Any network call from the extension (the extension target must have NO network entitlement, ever)
@@ -110,6 +111,7 @@ func decideAction(for message: MEMessage, completionHandler: @escaping (MEMessag
 - messageFingerprint (SHA-256 of rawData)
 - findings: [Finding] — detector id, confidence tier, span offsets
 - sanitizedEvidenceExcerpt: short excerpt around each finding (cap ~500 chars total), with the hidden content made visible
+- schemaVersion (Int) + detectorSuiteVersion (Int?) — the on-disk shape and the rule set that produced the verdict; no message content. A nil suite version is a record written before the field existed.
 
 **Never persist full message bodies.** Retention setting: 7/30 days/forever + "Erase all history." Nothing ever leaves the device; the app has no analytics SDK and the extension has no network entitlement. App Store privacy label must truthfully be "Data Not Collected."
 

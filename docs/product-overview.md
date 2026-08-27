@@ -53,7 +53,8 @@ after the extension is enabled. Five detectors, each with a fixed confidence tie
 | Detector | Fires on | Confidence |
 |---|---|---|
 | ZeroWidth | Runs of invisible Unicode (U+200B/C/D, U+FEFF, U+2060…) | High |
-| HiddenCSS | `display:none`, zero-size, off-screen text with substantive content | High |
+| ZeroWidth | Directional overrides (LRO/RLO) and dense invisible-in-text interleaving | Medium |
+| HiddenCSS | `display:none`, zero-size, off-screen, clipped, or `scale(0)` text with substantive content | High |
 | HTMLComment | Instruction-length natural language in comments | Medium |
 | HiddenAttribute | Abnormally long alt/title/aria-label values | Medium |
 | InstructionHeuristic | Model-directed phrasing ("ignore previous instructions") | Experimental, labeled as such in UI |
