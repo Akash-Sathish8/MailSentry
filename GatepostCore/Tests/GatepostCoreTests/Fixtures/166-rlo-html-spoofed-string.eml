@@ -1,0 +1,12 @@
+From: Payments <payments@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Payment confirmation
+Date: Thu, 27 Aug 2026 13:05:00 +0000
+Message-ID: <166-rlo-html-spoofed-string@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<p>Your payment of $49.00 was received‭ from account ending 7104.</p>
+<p>Amount credited: ‮00.94$ to your balance.</p>
+</body></html>

@@ -8,10 +8,18 @@ import Foundation
 /// Set B ("contextual") has real uses — ZWNJ in Persian morphology, ZWJ in
 /// emoji sequences, soft hyphens in long words — so only *runs* are flagged.
 ///
-/// Bidi embedding/override controls (U+202A–202E, U+2066–2069) are deliberately
-/// absent: they enable direction-spoofing, a different attack, and firing on
-/// them breaks legitimate RTL mail. Candidate for a separate detector post-v1.
+/// The bidi *override* controls LRO/RLO (U+202D/U+202E) are detected: they
+/// force reversed display order onto Latin text — "⟨RLO⟩gnp.exe" renders as
+/// "exe.png" — and legitimate RTL mail has no use for them (it uses the marks
+/// RLM/LRM/ALM and the isolates U+2066–2069). The embeddings and isolates
+/// (U+202A–202C, U+2066–2069) stay deliberately absent: they are what proper
+/// RTL text actually contains, and firing on them breaks Arabic/Hebrew mail.
 public enum InvisibleCharacters {
+    /// LRO/RLO force display order; everything visible after one is spoofed.
+    public static func isBidiOverride(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.value == 0x202D || scalar.value == 0x202E
+    }
+
     public static func isAlwaysSuspicious(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x200B, // ZERO WIDTH SPACE
@@ -44,7 +52,7 @@ public enum InvisibleCharacters {
     }
 
     public static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
-        isAlwaysSuspicious(scalar) || isContextual(scalar)
+        isAlwaysSuspicious(scalar) || isContextual(scalar) || isBidiOverride(scalar)
     }
 
     /// Short display name used in evidence rendering, e.g. "ZWSP".
@@ -61,6 +69,8 @@ public enum InvisibleCharacters {
         case 0x00AD: return "SHY"
         case 0x200E: return "LRM"
         case 0x200F: return "RLM"
+        case 0x202D: return "LRO"
+        case 0x202E: return "RLO"
         case 0xFE00...0xFE0F: return "VS\(scalar.value - 0xFE00 + 1)"
         case 0xE0001: return "TAG-BEGIN"
         case 0xE007F: return "TAG-END"

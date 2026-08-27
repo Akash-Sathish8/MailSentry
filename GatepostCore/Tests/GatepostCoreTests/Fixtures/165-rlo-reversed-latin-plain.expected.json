@@ -1,0 +1,26 @@
+{
+  "description": "True positive: a right-to-left override in plain text reverses the display order of what follows - 'label<RLO>gnp.exe' renders as 'labelexe.png' while the real name ends in .exe. Fires medium: direction abuse, not structural invisibility.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": true,
+      "spanContains": "RLO"
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

@@ -45,6 +45,34 @@ struct ZeroWidthDetectorTests {
         #expect(result.count == 1)
     }
 
+    @Test("A lone bidi override fires medium; marks and isolates stay silent")
+    func bidiOverrides() {
+        // RLO forces reversed display order onto Latin text — "gnp.exe"
+        // renders as "exe.png". Any occurrence is direction abuse.
+        let rlo = findings(in: "attachment: \u{202E}gnp.exe")
+        #expect(rlo.count == 1)
+        #expect(rlo.first?.confidence == .medium)
+        #expect(rlo.first?.summary.contains("override") == true)
+        #expect(findings(in: "see \u{202D}forced ltr").count == 1)
+        // Proper RTL mail: marks, ALM, and isolates — silent. (Lone ALM/RLM
+        // are length-1 runs; isolates are not in the invisible set at all.)
+        #expect(findings(in: "שלום \u{200F}invoice 42\u{200F} תודה").isEmpty)
+        #expect(findings(in: "\u{2066}user@example.com\u{2069} :אימייל").isEmpty)
+    }
+
+    @Test("Overrides do not count toward the high-confidence run threshold")
+    func overridesDoNotInflateRuns() {
+        // RLO + 2 ZWSP: three invisibles in a row, but only two structural —
+        // the run fires for the override, at medium.
+        let mixed = findings(in: "x\u{202E}\u{200B}\u{200B}y")
+        #expect(mixed.count == 1)
+        #expect(mixed.first?.confidence == .medium)
+        // RLO + 3 ZWSP: the structural run stands on its own — high.
+        let withRun = findings(in: "x\u{202E}\u{200B}\u{200B}\u{200B}y")
+        #expect(withRun.count == 1)
+        #expect(withRun.first?.confidence == .high)
+    }
+
     @Test("Findings per part are capped with a rollup summary")
     func findingsCap() {
         // Each separated run of 3 fires; 50 of them exceed the per-part cap.

@@ -1,0 +1,25 @@
+{
+  "description": "Tricky negative: proper Hebrew mail uses RLM, ALM, and the FSI/PDI isolates - never overrides. Lone marks are length-1 runs and isolates are not in the invisible set; everything stays silent.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

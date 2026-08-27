@@ -1,0 +1,26 @@
+{
+  "description": "True positive: LRO and RLO overrides spoofing display order mid-sentence in HTML visible text. Each lone override is its own medium finding.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": true,
+      "spanContains": "RLO"
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

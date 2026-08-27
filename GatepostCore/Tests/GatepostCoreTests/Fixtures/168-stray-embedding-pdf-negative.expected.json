@@ -1,0 +1,25 @@
+{
+  "description": "Tricky negative: legacy CMS content emits stray RLE/PDF embedding controls around titles. Embeddings are deliberately outside the invisible set (proper RTL contains them); a stray pair stays silent.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}
