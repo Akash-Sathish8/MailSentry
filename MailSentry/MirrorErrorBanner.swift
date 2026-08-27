@@ -17,7 +17,15 @@ final class MirrorErrorModel {
             haltError = nil
             return
         }
-        haltError = MirrorStateStore.appGroup()?.load()?.lastError
+        let error = MirrorStateStore.appGroup()?.load()?.lastError
+        // The helper flags credentials it cannot read; when the app cannot
+        // read them either this is plain not-set-up, not a fault.
+        if let error, error.contains("credentials unreadable"),
+           CredentialStore.load() == nil {
+            haltError = nil
+            return
+        }
+        haltError = error
     }
 }
 
