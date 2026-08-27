@@ -117,14 +117,26 @@ private func enqueueDenied(
     }
     let action = PendingAction(
         kind: kind, createdAt: started, expiresAt: context.policy.expiryDate(from: started))
-    try? queue.enqueue(action)
-    try? queue.markDenied(id: action.id, reason: reason, at: started)
-    await context.log(tool: tool, argsSummary: argsSummary, outcome: "denied", startedAt: started)
-    return .json(.object([
+    var fields: [String: JSONValue] = [
         "status": .string("denied"),
         "action_id": .string(action.id.uuidString),
         "reason": .string(reason),
-    ]))
+    ]
+    do {
+        try queue.enqueue(action)
+        try queue.markDenied(id: action.id, reason: reason, at: started)
+        await context.log(
+            tool: tool, argsSummary: argsSummary, outcome: "denied", startedAt: started)
+    } catch {
+        // The denial itself is true regardless; a tool error here would
+        // invite the agent to retry a send we just refused. But a silently
+        // missing record left action_id dangling and the app's history blind.
+        fields["note"] = .string(
+            "the denial record could not be stored; action_id will not resolve")
+        await context.log(
+            tool: tool, argsSummary: argsSummary, outcome: "error", startedAt: started)
+    }
+    return .json(.object(fields))
 }
 
 struct MoveMessageTool: MCPTool {
