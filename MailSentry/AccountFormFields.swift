@@ -65,6 +65,29 @@ enum HelperProcess {
             "Contents/Helpers/MailSentryGateway.app")
     }
 
+    /// Fire-and-forget helper launch (e.g. an executor sweep after an
+    /// approval): write the request, launch, don't wait. The outcome surfaces
+    /// through the queue records the app already watches.
+    static func fire(mode: String) async {
+        guard let dir = AppGroup.gatewayDirectory else { return }
+        let request: [String: Any] = [
+            "mode": mode,
+            "token": UUID().uuidString,
+            "requestedAt": Date().timeIntervalSince1970,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: request),
+              (try? data.write(
+                  to: dir.appendingPathComponent("check-request.json"),
+                  options: .atomic)) != nil
+        else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        configuration.createsNewApplicationInstance = true
+        try? await NSWorkspace.shared.openApplication(
+            at: helperAppURL, configuration: configuration)
+    }
+
     /// Runs the helper check named by `arguments`, returns its result JSON as
     /// a string dictionary; ["launch-error": …] when the helper could not be
     /// launched, nil when no result arrived within 30 seconds.

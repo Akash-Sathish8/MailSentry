@@ -22,6 +22,16 @@ struct ApprovalsView: View {
                         "When an AI agent connected through the gateway asks to send mail or change your mailbox, the request appears here for your approval."))
             } else {
                 List {
+                    if let message = model.errorMessage {
+                        Label {
+                            Text(message).foregroundStyle(.red)
+                        } icon: {
+                            Image(systemName: "exclamationmark.octagon.fill")
+                                .foregroundStyle(.red)
+                        }
+                        .font(.callout)
+                        .accessibilityLabel(message)
+                    }
                     if !model.pending.isEmpty {
                         Section("Awaiting your approval") {
                             ForEach(model.pending) { action in
