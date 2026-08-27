@@ -10,6 +10,7 @@ import UserNotifications
 final class ApprovalsModel {
     private(set) var pending: [PendingAction] = []
     private(set) var history: [PendingAction] = []
+    var errorMessage: String?
     let queueAvailable: Bool
 
     private let queue: ApprovalQueue?
@@ -24,12 +25,28 @@ final class ApprovalsModel {
     }
 
     func approve(_ action: PendingAction) {
-        try? queue?.approve(id: action.id)
+        do {
+            try queue?.approve(id: action.id)
+            errorMessage = nil
+            // Execute the decision even when no MCP session is alive: fire a
+            // one-shot executor sweep in the helper. The outcome lands in the
+            // queue record, which the directory watcher already surfaces.
+            Task { await HelperProcess.fire(mode: "executor-sweep") }
+        } catch ApprovalQueue.QueueError.expiredBeforeDecision {
+            errorMessage = "That request expired before you decided. Nothing was sent."
+        } catch {
+            errorMessage = "Could not record your decision: \(error.localizedDescription)"
+        }
         reload(notify: false)
     }
 
     func deny(_ action: PendingAction) {
-        try? queue?.deny(id: action.id)
+        do {
+            try queue?.deny(id: action.id)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not record your decision: \(error.localizedDescription)"
+        }
         reload(notify: false)
     }
 
@@ -63,6 +80,12 @@ final class ApprovalsModel {
 
     private func startWatching() {
         guard let queue else { return }
+        // The directory may not exist yet on a fresh install — the gateway
+        // creates it on first enqueue. Watching requires it now, or the first
+        // action ever enqueued is invisible until a manual refresh (found
+        // live 2026-08-26).
+        try? FileManager.default.createDirectory(
+            at: queue.directory, withIntermediateDirectories: true)
         let fd = open(queue.directory.path, O_EVTONLY)
         guard fd >= 0 else { return }
         let source = DispatchSource.makeFileSystemObjectSource(
