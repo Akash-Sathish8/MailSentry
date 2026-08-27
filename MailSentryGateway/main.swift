@@ -60,32 +60,10 @@ func runGateway() async {
             attribution: attribution)
 
         if let queue = context.queue {
-            // The executor dials its own IMAP session per action — sharing
-            // the tool-call client would let a concurrent tool's EXAMINE
-            // retarget an approved mutation (actor reentrancy).
-            let executor = ActionExecutor(dependencies: .init(
+            let executor = makeActionExecutor(
                 queue: queue, policy: policy, identity: identity,
-                imapSession: {
-                    let transport = TLSTransport(host: account.imapHost, port: account.imapPort)
-                    try await transport.start()
-                    let session = IMAPClient(transport: transport)
-                    try await session.connect()
-                    try await session.login(
-                        username: account.emailAddress, password: credentials.password)
-                    return session
-                },
-                rateLimiter: context.rateLimiter, activity: context.activity,
-                smtpSend: { bytes, from, to in
-                    let smtpTransport = TLSTransport(host: account.smtpHost, port: account.smtpPort)
-                    try await smtpTransport.start()
-                    let smtp = SMTPClient(transport: smtpTransport)
-                    try await smtp.connect()
-                    try await smtp.ehlo()
-                    try await smtp.authenticate(
-                        username: account.emailAddress, password: credentials.password)
-                    try await smtp.send(from: from, to: to, messageData: bytes)
-                    await smtp.quit()
-                }))
+                account: account, password: credentials.password,
+                rateLimiter: context.rateLimiter, activity: context.activity)
             Task { await executor.run() }
         }
 
@@ -95,6 +73,64 @@ func runGateway() async {
         diag("gateway failed to start: \(error)")
         exit(1)
     }
+}
+
+// MARK: - Action executor (shared by the gateway session and the sweep)
+
+/// The executor dials its own IMAP session per action — sharing a tool-call
+/// client would let a concurrent tool's EXAMINE retarget an approved mutation
+/// (actor reentrancy).
+func makeActionExecutor(
+    queue: ApprovalQueue, policy: ActionPolicy, identity: SendIdentity,
+    account: GatewayAccount, password: String,
+    rateLimiter: RateLimiter?, activity: ActivityLog?
+) -> ActionExecutor {
+    ActionExecutor(dependencies: .init(
+        queue: queue, policy: policy, identity: identity,
+        imapSession: {
+            let transport = TLSTransport(host: account.imapHost, port: account.imapPort)
+            try await transport.start()
+            let session = IMAPClient(transport: transport)
+            try await session.connect()
+            try await session.login(
+                username: account.emailAddress, password: password)
+            return session
+        },
+        rateLimiter: rateLimiter, activity: activity,
+        smtpSend: { bytes, from, to in
+            let smtpTransport = TLSTransport(host: account.smtpHost, port: account.smtpPort)
+            try await smtpTransport.start()
+            let smtp = SMTPClient(transport: smtpTransport)
+            try await smtp.connect()
+            try await smtp.ehlo()
+            try await smtp.authenticate(
+                username: account.emailAddress, password: password)
+            try await smtp.send(from: from, to: to, messageData: bytes)
+            await smtp.quit()
+        }))
+}
+
+/// One pass over approved actions, fired by the companion app right after an
+/// approval so decisions execute even when no MCP session is alive. Racing a
+/// live session's poll loop is safe: claimForExecution is O_EXCL, exactly one
+/// process wins each action.
+func runExecutorSweep() async {
+    guard let credentials = CredentialStore.load(),
+          let queue = ApprovalQueue.appGroup() else {
+        diag("sweep: not configured")
+        exit(0)
+    }
+    let account = credentials.account
+    let executor = makeActionExecutor(
+        queue: queue,
+        policy: ActionPolicy.fromSettings(),
+        identity: SendIdentity(
+            address: account.emailAddress, displayName: account.displayName),
+        account: account, password: credentials.password,
+        rateLimiter: AppGroup.gatewayDirectory.map(RateLimiter.init(directory:)),
+        activity: ActivityLog.appGroup())
+    await executor.processApprovedOnce()
+    exit(0)
 }
 
 // MARK: - Connection check (--check)
@@ -192,27 +228,43 @@ func claimCheckRequest() -> CheckRequest? {
 /// The app-visible error channel is `MirrorState.lastError`, not exit codes.
 func runMirror() async {
     guard let gatewayDir = AppGroup.gatewayDirectory else {
+        // The one failure we cannot make user-visible: the app group itself
+        // is unresolved. preflight-release.sh pins the entitlement at build
+        // time, so this class is caught before shipping, not at runtime.
         diag("mirror: app group container unresolved")
         exit(0)
     }
+    let stateStore = MirrorStateStore(directory: gatewayDir)
+    let mailStore = LocalMailStore(directory: gatewayDir)
+    // Launch heartbeat: proves launchd is spawning us even when a guard below
+    // exits early. The app reads it to tell "not launching" from "not cycling".
+    if let stamp = try? JSONSerialization.data(
+        withJSONObject: ["at": ISO8601DateFormatter().string(from: Date())]) {
+        try? stamp.write(
+            to: gatewayDir.appendingPathComponent("mirror-last-launch.json"),
+            options: .atomic)
+    }
+    // Guard failures the user must know about land in lastError via
+    // load-modify-save: an error-only MirrorState would clobber the watermark
+    // (re-baseline, a mirrored-mail gap) and zero the Settings counts.
+    func failVisibly(_ message: String) -> Never {
+        diag("mirror: \(message)")
+        var state = stateStore.load() ?? MirrorState()
+        state.lastError = message
+        try? stateStore.save(state)
+        exit(0)
+    }
+    guard let lock = FileLock(url: gatewayDir.appendingPathComponent("mirror.lock")) else {
+        failVisibly("could not create the mirror lock file")
+    }
     // Overlap from a slow previous cycle is normal under StartInterval=60,
-    // not an error worth logging into the activity stream.
-    guard let lock = FileLock(url: gatewayDir.appendingPathComponent("mirror.lock")),
-          lock.tryAcquire() else {
+    // not an error worth surfacing.
+    guard lock.tryAcquire() else {
         diag("mirror: previous cycle still running")
         exit(0)
     }
-    // Registered-but-unconfigured is a transient setup state; the app derives
-    // and displays it itself (it can read the keychain slot), and the helper
-    // self-heals at the next interval.
     guard let source = CredentialStore.load() else {
-        diag("mirror: not configured (no gateway account)")
-        exit(0)
-    }
-    guard let stateStore = MirrorStateStore.appGroup(),
-          let mailStore = LocalMailStore.appGroup() else {
-        diag("mirror: app group stores unavailable")
-        exit(0)
+        failVisibly("gateway credentials unreadable from the helper")
     }
 
     let sourceAccount = source.account
@@ -251,14 +303,22 @@ func runMirror() async {
 /// would trip launchd's crashed-service throttling — so binding retries
 /// in-process with backoff, and the error is app-visible via imapd-state.json.
 func runIMAPD() async {
-    guard let gatewayDir = AppGroup.gatewayDirectory,
-          let mailStore = LocalMailStore.appGroup(),
-          let stateStore = LocalServerStateStore.appGroup() else {
-        diag("imapd: app group unavailable")
+    guard let gatewayDir = AppGroup.gatewayDirectory else {
+        diag("imapd: app group container unresolved")
         exit(0)
     }
-    guard let lock = FileLock(url: gatewayDir.appendingPathComponent("imapd.lock")),
-          lock.tryAcquire() else {
+    let mailStore = LocalMailStore(directory: gatewayDir)
+    let stateStore = LocalServerStateStore(directory: gatewayDir)
+    guard let lock = FileLock(url: gatewayDir.appendingPathComponent("imapd.lock")) else {
+        diag("imapd: could not create the lock file")
+        try? stateStore.save(LocalServerState(
+            port: Int(Settings().mirrorLocalPort),
+            lastError: "could not create the imapd lock file"))
+        exit(0)
+    }
+    // A second instance is normal during KeepAlive restarts: stay silent and
+    // never clobber the live instance's pid/startedAt in the state file.
+    guard lock.tryAcquire() else {
         diag("imapd: another instance is running")
         exit(0)
     }
@@ -355,6 +415,8 @@ if mirrorMode {
 } else if let request = claimCheckRequest() {
     if request.mode == "check-local" {
         await runCheckLocal(token: request.token)
+    } else if request.mode == "executor-sweep" {
+        await runExecutorSweep()
     } else {
         await runCheck(token: request.token)
     }
