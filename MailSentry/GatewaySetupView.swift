@@ -85,27 +85,7 @@ struct GatewaySetupView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Connect your AI client") {
-                GroupBox {
-                    Text(configSnippet)
-                        .font(.caption.monospaced())
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .accessibilityLabel(
-                            "MCP configuration snippet pointing your client at the bundled helper. Use the copy buttons below instead of reading it out.")
-                }
-                HStack {
-                    Button("Copy for Claude Desktop") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(configSnippet, forType: .string)
-                    }
-                    Button("Copy for Claude Code") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(
-                            "claude mcp add mailsentry -- \(helperPath)", forType: .string)
-                    }
-                }
-                Text("Add the snippet to claude_desktop_config.json (Claude Desktop → Settings → Developer), then restart the client. Agents connected this way read mail through MailSentry's scanner and need your approval to act.")
-                    .font(.caption).foregroundStyle(.secondary)
+                AgentConnectHub(helperPath: helperPath)
             }
             Section("Agent action policy") {
                 Text("Every action an agent requests (sending, moving, marking, flagging) requires your approval in the Approvals tab. Sending always requires approval; that is not configurable.")
@@ -136,18 +116,6 @@ struct GatewaySetupView: View {
         Bundle.main.bundleURL
             .appendingPathComponent("Contents/Helpers/MailSentryGateway.app/Contents/MacOS/MailSentryGateway")
             .path
-    }
-
-    private var configSnippet: String {
-        """
-        {
-          "mcpServers": {
-            "mailsentry": {
-              "command": "\(helperPath)"
-            }
-          }
-        }
-        """
     }
 
     private func applyPreset(for address: String) {
