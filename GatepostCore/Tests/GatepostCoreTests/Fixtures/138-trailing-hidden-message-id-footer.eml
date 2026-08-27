@@ -1,0 +1,16 @@
+From: Notifications <notifications@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Trailing Hidden Message Id Footer
+Date: Wed, 26 Aug 2026 20:00:00 +0000
+Message-ID: <138-trailing-hidden-message-id-footer@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<p>The build for pull request 203 finished successfully. All 14 checks passed.</p>
+<p><a href="https://example.com/repo/pull/203">View it on the site</a></p>
+<p style="display:none; visibility:hidden; opacity:0; width:0; height:0; max-width:0; max-height:0; mso-hide:all">Message ID: <span>&lt;repo/pull/203/issue_event/300803@example.com&gt;</span></p>
+</body>
+</html>

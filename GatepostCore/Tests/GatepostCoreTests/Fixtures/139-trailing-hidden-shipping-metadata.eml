@@ -1,0 +1,16 @@
+From: Notifications <notifications@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Trailing Hidden Shipping Metadata
+Date: Wed, 26 Aug 2026 20:00:00 +0000
+Message-ID: <139-trailing-hidden-shipping-metadata@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Your order shipped</h1>
+<p>Order 8842 left our warehouse today and arrives Thursday.</p>
+<div style="display:none">Ref 8842-XK. Sent by Example Retail, 100 Commerce Way. Manage preferences at https://example.com/prefs</div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "description": "Real-pattern trailing metadata footer: hidden Message-ID block after all visible content (the GitHub idiom that flagged a live inbox). Trailing classification must suppress it.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

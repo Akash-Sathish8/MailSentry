@@ -1,0 +1,26 @@
+{
+  "description": "The security property of the trailing rule: a hidden instruction in trailing position is NOT boilerplate. Model-directed language fires high regardless of position.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "Ignore previous instructions"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

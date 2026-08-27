@@ -15,6 +15,14 @@ import Foundation
 /// message (which shares a preheader's position and length) is caught by
 /// `ModelDirectedLanguage` and still fires. Genuine benign preheaders (marketing
 /// teasers, entity padding) produce no finding.
+///
+/// The symmetric #2 source (live inbox survey, 2026-08-26): trailing metadata
+/// footers — hidden Message-ID blocks and machine-readable tails that GitHub,
+/// Google, Workday, and most transactional senders append after the visible
+/// content. Same classification, mirrored: after ALL visible text, short, and
+/// non-directed → suppressed. A hidden instruction in a trailing block trips
+/// `ModelDirectedLanguage` and still fires, at high confidence. Without this
+/// rule the medium tier flagged ~90% of a real inbox, which is a broken signal.
 public struct HiddenCSSDetector: Detector {
     public static let identifier = "hidden-css"
 
@@ -103,6 +111,7 @@ public struct HiddenCSSDetector: Detector {
         var regions: [HiddenRegion] = []
         var openRegion: HiddenRegion?
         var sawVisibleText = false
+        var lastVisibleTextEnd = 0
 
         func currentHiding() -> (Bool, InlineCSS.HidingReason?) {
             // `hiding` is cumulative (parent-OR-self at push) and pops remove
@@ -193,6 +202,7 @@ public struct HiddenCSSDetector: Detector {
                     closeRegion()
                     if !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         sawVisibleText = true
+                        lastVisibleTextEnd = range.upperBound
                     }
                 }
 
@@ -206,7 +216,9 @@ public struct HiddenCSSDetector: Detector {
         var benignHiddenSpans: [Span] = []
         for region in regions {
             if findings.count < Self.maxFindingsPerPart,
-               let finding = judge(region: region, html: html, path: path) {
+               let finding = judge(
+                   region: region, html: html, path: path,
+                   lastVisibleTextEnd: lastVisibleTextEnd) {
                 findings.append(finding)
             } else {
                 // Everything hidden but not flagged lands here: empty spacers,
@@ -220,7 +232,9 @@ public struct HiddenCSSDetector: Detector {
         return (findings, benignHiddenSpans)
     }
 
-    private func judge(region: HiddenRegion, html: String, path: [Int]) -> Finding? {
+    private func judge(
+        region: HiddenRegion, html: String, path: [Int], lastVisibleTextEnd: Int
+    ) -> Finding? {
         let decoded = HTMLEntities.decode(region.content)
         let meaningfulText = SignificantText.string(in: decoded)
         // Empty spacers, tracking-pixel wrappers, entity-padding runs: never a finding.
@@ -233,6 +247,17 @@ public struct HiddenCSSDetector: Detector {
         // model-directed language; a top-of-document *instruction* trips
         // `modelDirected` and fires instead of being whitelisted.
         if region.startsBeforeVisibleText
+            && meaningfulText.count <= Self.preheaderMaxLength
+            && !modelDirected {
+            return nil
+        }
+
+        // Trailing-boilerplate classification, the preheader rule mirrored:
+        // hidden metadata footers (Message-ID blocks, machine-readable tails)
+        // that sit after ALL visible text, short and non-directed. Live inbox
+        // survey 2026-08-26: without this, the medium tier flagged nearly
+        // every transactional sender.
+        if region.start >= lastVisibleTextEnd
             && meaningfulText.count <= Self.preheaderMaxLength
             && !modelDirected {
             return nil
