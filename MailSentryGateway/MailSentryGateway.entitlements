@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.akashsathish.mailsentry</string>
+		<string>6LUH3937N2.com.akashsathish.mailsentry</string>
 	</array>
 	<key>com.apple.security.network.client</key>
 	<true/>

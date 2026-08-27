@@ -62,13 +62,13 @@ MailSentry.xcodeproj
 **Rules:**
 - GatepostCore has **zero** dependencies on MailKit, AppKit, or SwiftUI. Pure Foundation. Everything unit-testable via `swift test`.
 - The extension target is a thin adapter: raw message bytes in → GatepostCore verdict → MEMessageActionDecision out. No logic in the extension.
-- App group `group.com.akashsathish.mailsentry` is the only channel between extension and app. Extension writes FindingRecords; app reads them.
+- App group `6LUH3937N2.com.akashsathish.mailsentry` is the only channel between extension and app. Extension writes FindingRecords; app reads them.
 - **No third-party dependencies anywhere** without explicit owner approval. The MIME parser is hand-written on purpose (it's the portfolio centerpiece). Do not suggest swapping in a library.
 
 ### Bundle IDs
 - App: `com.akashsathish.mailsentry`
 - Extension: `com.akashsathish.mailsentry.MailExtension`
-- App group: `group.com.akashsathish.mailsentry`
+- App group: `6LUH3937N2.com.akashsathish.mailsentry` (Team-ID-prefixed, the macOS-native prompt-free format; changed 2026-08-26 from `group.com.akashsathish.mailsentry`, whose iOS-style form is TCC-protected on macOS and prompted per helper launch)
 
 ---
 

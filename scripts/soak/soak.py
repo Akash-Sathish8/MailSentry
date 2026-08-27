@@ -39,7 +39,7 @@ import checks  # noqa: E402
 
 APP_GROUP = (
     Path.home()
-    / "Library/Group Containers/group.com.akashsathish.mailsentry"
+    / "Library/Group Containers/6LUH3937N2.com.akashsathish.mailsentry"
 )
 GATEWAY_DIR = APP_GROUP / "Gateway"
 OBSERVED_FILES = [

@@ -58,7 +58,7 @@ elif role == 'helper':
     if not truthy('com.apple.security.network.server'):
         problems.append('network.server missing (Safe Mailbox serving breaks)')
     groups = ents.get('com.apple.security.application-groups', [])
-    if 'group.com.akashsathish.mailsentry' not in groups:
+    if '6LUH3937N2.com.akashsathish.mailsentry' not in groups:
         problems.append('app group missing')
     if not ents.get('keychain-access-groups'):
         problems.append('keychain access group missing')
