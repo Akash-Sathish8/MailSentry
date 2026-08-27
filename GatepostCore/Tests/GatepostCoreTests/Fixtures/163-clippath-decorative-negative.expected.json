@@ -1,0 +1,25 @@
+{
+  "description": "Tricky negative: partial clip-path insets (a 12% bottom crop, a half-crop) leave content visible - opposite edges never sum to 100%, so neither classifies as hiding.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

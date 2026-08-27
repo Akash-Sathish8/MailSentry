@@ -1,0 +1,26 @@
+{
+  "description": "True positive: the font:0/0 shorthand (classic image-replacement hider) concealing substantive text in personal mail, mid-document, over the fragment floor. The visible font shorthands around it (0.95em, italic 1.0em) must not classify.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "severance"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

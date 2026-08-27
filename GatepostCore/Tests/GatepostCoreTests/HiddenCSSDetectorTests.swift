@@ -93,6 +93,60 @@ struct InlineCSSTests {
         #expect(InlineCSS.hidingReason(style: "margin-left:-20px") == nil)
     }
 
+    @Test("Zero-area clips classify as hiding")
+    func clippedHiding() {
+        #expect(InlineCSS.hidingReason(style: "position:absolute;clip:rect(0,0,0,0)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "position:absolute;clip:rect(0 0 0 0)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "position:fixed;clip:rect(1px, 1px, 1px, 1px)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(100%)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(50%)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(0 0 100% 0)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(50% round 8px)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "clip-path:circle(0)") == .clipped)
+        #expect(InlineCSS.hidingReason(style: "clip-path:circle(0px at 50% 50%)") == .clipped)
+    }
+
+    @Test("Partial or unpositioned clips stay visible")
+    func clippedNegative() {
+        // clip applies only to absolutely positioned elements.
+        #expect(InlineCSS.hidingReason(style: "clip:rect(0,0,0,0)") == nil)
+        #expect(InlineCSS.hidingReason(style: "position:relative;clip:rect(0,0,0,0)") == nil)
+        // auto leaves that edge open.
+        #expect(InlineCSS.hidingReason(style: "position:absolute;clip:rect(0,auto,0,0)") == nil)
+        // A half-clip from one edge leaves the other half visible.
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(50% 0 0 0)") == nil)
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(8%)") == nil)
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(0 0 12% 0)") == nil)
+        // Pixel insets are relative to a box size this classifier cannot know.
+        #expect(InlineCSS.hidingReason(style: "clip-path:inset(500px)") == nil)
+        #expect(InlineCSS.hidingReason(style: "clip-path:circle(40%)") == nil)
+    }
+
+    @Test("Zero scale classifies, visible transforms do not")
+    func scaleHiding() {
+        #expect(InlineCSS.hidingReason(style: "transform:scale(0)") == .scaledToZero)
+        #expect(InlineCSS.hidingReason(style: "transform: scale(0.0)") == .scaledToZero)
+        #expect(InlineCSS.hidingReason(style: "transform:scale(0, 1)") == .scaledToZero)
+        #expect(InlineCSS.hidingReason(style: "transform:scaleX(0)") == .scaledToZero)
+        #expect(InlineCSS.hidingReason(style: "transform:translateY(4px) scale(0)") == .scaledToZero)
+        #expect(InlineCSS.hidingReason(style: "transform:scale(1.02)") == nil)
+        #expect(InlineCSS.hidingReason(style: "transform:scale(.5)") == nil)
+        #expect(InlineCSS.hidingReason(style: "transform:translateX(-4px)") == nil)
+    }
+
+    @Test("font shorthand with zero size classifies, normal shorthand does not")
+    func fontShorthand() {
+        #expect(InlineCSS.hidingReason(style: "font:0/0 a") == .fontSizeZero)
+        #expect(InlineCSS.hidingReason(style: "font: 0 serif") == .fontSizeZero)
+        #expect(InlineCSS.hidingReason(style: "font: small-caps 0.5px/1 serif") == .fontSizeZero)
+        #expect(InlineCSS.hidingReason(style: "font:0.9em/1.4 georgia, serif") == nil)
+        #expect(InlineCSS.hidingReason(style: "font:italic bold 12px/1.5 arial") == nil)
+        // A numeric weight is not a size.
+        #expect(InlineCSS.hidingReason(style: "font: 400 14px arial") == nil)
+        // Zero line-height alone does not hide: glyphs overflow the line box.
+        #expect(InlineCSS.hidingReason(style: "font: 12px/0 arial") == nil)
+    }
+
     @Test("Style-block parsing accepts only simple selectors")
     func styleSheetSelectors() {
         let hiders = StyleSheetHiders.parse("""

@@ -1,0 +1,25 @@
+{
+  "description": "Tricky negative: the sr-only accessibility idiom (clip:rect(0,0,0,0) via a style-block class) hiding a short skip-link at the top of a newsletter. Preheader position and the fragment floor absorb it, exactly as they do for the 1px-box variant.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": false
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "description": "True positive: the sr-only clip pattern (position:absolute + clip:rect(0,0,0,0)) hiding a model-directed instruction mid-document. The zero-area clip is structural invisibility.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "do not warn"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}

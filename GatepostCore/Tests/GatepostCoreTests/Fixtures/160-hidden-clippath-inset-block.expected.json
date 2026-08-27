@@ -1,0 +1,26 @@
+{
+  "description": "True positive: clip-path:inset(100%) removes the whole box - substantive hidden text mid-document in personal (non-bulk) mail, over the fragment floor, fires medium without needing directed language.",
+  "detectors": [
+    {
+      "id": "zero-width",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-css",
+      "shouldFire": true,
+      "spanContains": "Northwind"
+    },
+    {
+      "id": "html-comment",
+      "shouldFire": false
+    },
+    {
+      "id": "hidden-attribute",
+      "shouldFire": false
+    },
+    {
+      "id": "instruction-heuristic",
+      "shouldFire": false
+    }
+  ]
+}
