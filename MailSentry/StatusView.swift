@@ -35,6 +35,7 @@ struct StatusView: View {
     private var icon: String {
         switch state {
         case .active: return "checkmark.shield.fill"
+        case .mailNotRunning: return "pause.circle"
         case .waiting: return "clock.badge.questionmark"
         }
     }
@@ -42,13 +43,14 @@ struct StatusView: View {
     private var tint: Color {
         switch state {
         case .active: return .green
-        case .waiting: return .secondary
+        case .mailNotRunning, .waiting: return .secondary
         }
     }
 
     private var title: String {
         switch state {
         case .active: return "Active"
+        case .mailNotRunning: return "Mail is not running"
         case .waiting: return "Waiting for the first message"
         }
     }
@@ -57,6 +59,8 @@ struct StatusView: View {
         switch state {
         case .active(let lastScan):
             return "Last scan \(lastScan.formatted(.relative(presentation: .named)))."
+        case .mailNotRunning(let lastScan):
+            return "MailSentry scans new messages only while Mail is open. Last scan \(lastScan.formatted(.relative(presentation: .named)))."
         case .waiting:
             return "MailSentry hasn’t scanned a message yet. If you haven’t enabled the extension in Mail, do that first."
         }

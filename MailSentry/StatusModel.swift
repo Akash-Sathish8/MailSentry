@@ -1,15 +1,19 @@
+import AppKit
 import Foundation
 import GatepostCore
 import Observation
 
 /// Extension status derived from activity, not from any enablement API (MailKit
-/// exposes none). Two honest states: `active` once the extension has scanned at
-/// least once, `waiting` before that — which doubles as the "maybe not enabled
-/// yet, here's how" prompt. Never an error state just because no mail arrived.
+/// exposes none). Three honest states: `active` once the extension has scanned
+/// at least once, `mailNotRunning` when Mail is closed (scanning only happens
+/// for messages Mail processes while running — the "why no scans since
+/// yesterday" confusion, found live 2026-08-26), and `waiting` before the
+/// first scan ever. Never an error state just because no mail arrived.
 @Observable
 final class StatusModel {
     enum State: Equatable {
         case active(lastScan: Date)
+        case mailNotRunning(lastScan: Date)
         case waiting
     }
 
@@ -27,12 +31,31 @@ final class StatusModel {
         reload()
         startWatching()
         startWatchingLogFile()
+        // Event-driven, no polling: flip the state the moment Mail launches
+        // or quits. The first post-relaunch scan also flips it via the
+        // extension.log watcher.
+        for name in [NSWorkspace.didLaunchApplicationNotification,
+                     NSWorkspace.didTerminateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: name, object: nil, queue: .main
+            ) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey]
+                    as? NSRunningApplication
+                if app?.bundleIdentifier == "com.apple.mail" {
+                    MainActor.assumeIsolated { self?.reload() }
+                }
+            }
+        }
     }
 
     func reload() {
+        let mailRunning = !NSRunningApplication
+            .runningApplications(withBundleIdentifier: "com.apple.mail").isEmpty
         if let date = ExtensionActivity.lastScanFromAppGroup() {
-            state = .active(lastScan: date)
+            state = mailRunning ? .active(lastScan: date) : .mailNotRunning(lastScan: date)
         } else {
+            // Before the first scan ever, the enable-steps prompt matters
+            // more than Mail's run state.
             state = .waiting
         }
     }
