@@ -134,9 +134,21 @@ Real account configured in Settings → Gateway, a real MCP client (Claude Deskt
 Claude Code) launching the bundled helper. Record results here before submission.
 ~15 minutes; same sitting as the mirror soak.
 
-- [ ] Handshake: the client launches the helper from `/Applications/MailSentry.app/Contents/Helpers/`, completes MCP initialize, and lists all tools.
-- [ ] Sanitized reads: `list_messages` + `get_message` on a message with a hidden payload return visible text with the `[MailSentry removed hidden content: …]` placeholder and a verdict envelope; the finding appears in the companion app with `source: gateway`.
-- [ ] Attribution filtering: an alias-addressed message is absent from `list_messages`/`search_messages`, and `get_message` on its id returns not-found (existence not leaked).
+**Record 2026-08-30:** items 1–3 verified on the shipping build via a scripted MCP
+stdio client against the demo account, with two planted `display:none`
+prompt-injection payloads: a multipart/alternative one (clean plain part served,
+removal signaled via `removed_content: [hidden-css]`) and an HTML-only one
+(inline `[MailSentry removed hidden content: hidden-css]` placeholder exactly
+where the hidden div sat). Both `verdict: flagged`; the attack string reached
+the agent in neither; findings recorded with detector-suite v2. Items 4–8 were
+not re-run on this build (owner decision): their full live pass was 2026-08-26
+on this Mac (approve→executed→delivered, deny→denied, executor sweep with no
+session), the approval/rate-limit/idle code is unchanged since, and
+GatewayCore's transcript tests cover them.
+
+- [x] Handshake: the client launches the helper from `/Applications/MailSentry.app/Contents/Helpers/`, completes MCP initialize, and lists all tools.
+- [x] Sanitized reads: `list_messages` + `get_message` on a message with a hidden payload return visible text with the `[MailSentry removed hidden content: …]` placeholder and a verdict envelope; the finding appears in the companion app with `source: gateway`.
+- [x] Attribution filtering: an alias-addressed message is absent from `list_messages`/`search_messages`, and `get_message` on its id returns not-found (existence not leaked).
 - [ ] Approval flow: an agent `send_message` returns `pending_approval` + action id; the action appears in the Approvals tab with full recipients/subject/body.
 - [ ] Deny path: denying the action records it in history; `get_action_status` reports denied; nothing was sent.
 - [ ] Approve path: an approved send executes exactly once (verify single delivery in the destination mailbox), status transitions to executed, and the body is cleared from the terminal record.

@@ -92,15 +92,22 @@ Real source account, mirror + imapd enabled, an agent-side imaplib session in pl
 results recorded here before submission. Watch `mirror-activity.log` via the app's
 Activity tab (Mirror log); safe-mailbox reads via python imaplib against 127.0.0.1.
 
-- [ ] Normal flow: inbound mail to the main address appears sanitized in the safe mailbox ≤60 s (verified over IMAP from an agent-side session); threading headers preserved (reply from an agent to a mirrored message threads correctly in the real mailbox).
-- [ ] Privacy: mail to a plus-alias and a BCC'd message never appear in the safe mailbox; kept-private counts increment; nothing about them (sender/subject) in the activity log.
-- [ ] Oversize: a >15 MB message arrives as an honest stub, watermark advances.
-- [ ] Write-while-read: an imaplib session stays open across a mirror cycle that appends; the old snapshot stays consistent, re-EXAMINE shows the new mail.
-- [ ] Sleep/wake: close the lid mid-hour; cycles resume after wake with no gap and no duplicate beyond the designed duplicate-not-gap window; an open agent session survives wake or reconnects cleanly (watch for App Nap starving the listener).
-- [ ] Network drop mid-cycle: disconnect Wi-Fi during a cycle; halt or clean retry, `lastError` (if any) surfaces in Settings + main-window banner, clears on the next good cycle. The safe mailbox stays readable throughout — it needs no network.
-- [ ] Crash recovery: `kill -9` the mirror helper between journal write and append; next cycle dedups against the store — duplicate-not-gap holds.
-- [ ] Overlap guard: a slow cycle plus the 60 s interval never produces two concurrent cycles (flock; check the activity log for interleaved cycles).
-- [ ] Port conflict: occupy 1143 with another process before imapd starts → error surfaces in Settings via imapd-state.json; imapd recovers within ~30 s of the port freeing.
-- [ ] Password rotation: Regenerate Password → the old password is refused at the next login, the new one accepted, no imapd restart.
-- [ ] Login Items disable: turning MailSentry off in System Settings stops both agents; the app shows the state instead of pretending all is well.
-- [ ] Provider throttling: a burst of 60+ new messages drains in batches of ≤50/cycle with no halt.
+**PASSED 2026-08-30** (demo source account, conducted via `scripts/soak/soak.py`).
+Ten items passed in one sitting (evidence `~/MailSentrySoak/2026-08-30-1123`);
+Login Items disable and network drop passed as same-day single-item reruns
+(`…-1203`, `…-1207`) after two harness calibration fixes — a 250 ms poll losing
+imapd's ~100 ms rebind race, and grading recovery on the deliberately-failed
+mid-outage cycle. No product code changed between the sitting and the reruns.
+
+- [x] Normal flow: inbound mail to the main address appears sanitized in the safe mailbox ≤60 s (verified over IMAP from an agent-side session); threading headers preserved (reply from an agent to a mirrored message threads correctly in the real mailbox).
+- [x] Privacy: mail to a plus-alias and a BCC'd message never appear in the safe mailbox; kept-private counts increment; nothing about them (sender/subject) in the activity log.
+- [x] Oversize: a >15 MB message arrives as an honest stub, watermark advances.
+- [x] Write-while-read: an imaplib session stays open across a mirror cycle that appends; the old snapshot stays consistent, re-EXAMINE shows the new mail.
+- [x] Sleep/wake: close the lid mid-hour; cycles resume after wake with no gap and no duplicate beyond the designed duplicate-not-gap window; an open agent session survives wake or reconnects cleanly (watch for App Nap starving the listener).
+- [x] Network drop mid-cycle: disconnect Wi-Fi during a cycle; halt or clean retry, `lastError` (if any) surfaces in Settings + main-window banner, clears on the next good cycle. The safe mailbox stays readable throughout — it needs no network.
+- [x] Crash recovery: `kill -9` the mirror helper between journal write and append; next cycle dedups against the store — duplicate-not-gap holds.
+- [x] Overlap guard: a slow cycle plus the 60 s interval never produces two concurrent cycles (flock; check the activity log for interleaved cycles).
+- [x] Port conflict: occupy 1143 with another process before imapd starts → error surfaces in Settings via imapd-state.json; imapd recovers within ~30 s of the port freeing.
+- [x] Password rotation: Regenerate Password → the old password is refused at the next login, the new one accepted, no imapd restart.
+- [x] Login Items disable: turning MailSentry off in System Settings stops both agents; the app shows the state instead of pretending all is well.
+- [x] Provider throttling: a burst of 60+ new messages drains in batches of ≤50/cycle with no halt.
