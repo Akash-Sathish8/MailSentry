@@ -103,12 +103,13 @@ import GatepostCore
         func examine(_ mailbox: String) throws -> SelectedMailbox { SelectedMailbox(name: mailbox) }
         func uidSearch(_ criteria: String) throws -> [Int] { [] }
         func fetchSummaries(uids: [Int]) throws -> [MessageSummary] { [] }
+        func reset() { appended = [] }
         func logout() {}
     }
 
     private func makeEngine(
         source: [ScriptEntry], destination: (any MirrorDestinationSession)?,
-        store: MirrorStateStore, batchLimit: Int = 50
+        store: MirrorStateStore, batchLimit: Int = 50, sourceAccountIdentity: String = ""
     ) -> (MirrorEngine, ScriptedTransport) {
         let sourceTransport = ScriptedTransport(entries: source)
         let deps = MirrorEngine.Dependencies(
@@ -128,7 +129,8 @@ import GatepostCore
             state: store,
             attribution: AddressAttribution(
                 mainAddress: "akash@example.com", aliases: ["akash+shop@example.com"]),
-            batchLimit: batchLimit)
+            batchLimit: batchLimit,
+            sourceAccountIdentity: sourceAccountIdentity)
         return (MirrorEngine(dependencies: deps), sourceTransport)
     }
 
@@ -205,6 +207,104 @@ import GatepostCore
 
         #expect(outcome == MirrorEngine.CycleOutcome())
         #expect(store.load()?.lastMirroredUID == 11)
+        let issues = await sourceTransport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func accountSwitchWipesStoreAndRebaselines() async throws {
+        // Gmail pins INBOX UIDVALIDITY to 1 across accounts, so the identity
+        // check is the only thing standing between an account switch and a
+        // silent forever-no-op mirror (watermark above every new-account UID).
+        let store = tempStore()
+        try store.save(MirrorState(
+            uidValidity: 7, lastMirroredUID: 9,
+            sourceAccount: "old@example.com|imap.example.com"))
+        let mail = tempMailStore()
+        try seed(mail, messageIDs: ["<old1@example.com>", "<old2@example.com>"])
+        let staleValidity = mail.loadIndex().uidValidity
+
+        let source = examinePrologue() + logout("a2")
+        let (engine, sourceTransport) = makeEngine(
+            source: source, destination: mail, store: store,
+            sourceAccountIdentity: "new@example.com|imap.example.com")
+        let outcome = await engine.runCycle()
+
+        #expect(outcome.haltError == nil)
+        let index = mail.loadIndex()
+        #expect(index.uidValidity > staleValidity)
+        // Only the reset notice survives; the old account's copies are gone.
+        #expect(index.messages.count == 1)
+        let notice = try #require(mail.messageData(uid: index.messages[0].uid))
+        #expect(String(decoding: notice, as: UTF8.self).contains("gateway account changed"))
+        let state = try #require(store.load())
+        #expect(state.sourceAccount == "new@example.com|imap.example.com")
+        #expect(state.uidValidity == 7)
+        #expect(state.lastMirroredUID == 11)
+        #expect(state.mirroredCount == 0)
+        #expect(state.recentMessageIDs.isEmpty)
+        let issues = await sourceTransport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func unrecordedIdentityOnExistingStateIsTreatedAsSwitched() async throws {
+        // State written by a build that predates sourceAccount: we cannot
+        // prove the copies belong to the configured account, so reset.
+        let store = tempStore()
+        try store.save(MirrorState(uidValidity: 7, lastMirroredUID: 9))
+        let mail = tempMailStore()
+        try seed(mail, messageIDs: ["<old1@example.com>"])
+
+        let source = examinePrologue() + logout("a2")
+        let (engine, sourceTransport) = makeEngine(
+            source: source, destination: mail, store: store,
+            sourceAccountIdentity: "demo@example.com|imap.example.com")
+        _ = await engine.runCycle()
+
+        #expect(mail.loadIndex().messages.count == 1)  // the notice only
+        let state = try #require(store.load())
+        #expect(state.sourceAccount == "demo@example.com|imap.example.com")
+        #expect(state.lastMirroredUID == 11)
+        let issues = await sourceTransport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func sameAccountNeverResets() async throws {
+        let store = tempStore()
+        try store.save(MirrorState(
+            uidValidity: 7, lastMirroredUID: 11,
+            sourceAccount: "akash@example.com|imap.example.com"))
+        let mail = tempMailStore()
+        try seed(mail, messageIDs: ["<keep@example.com>"])
+        let validity = mail.loadIndex().uidValidity
+
+        let source = examinePrologue()
+            + [c("a2 UID SEARCH UID 12:*"), s("* SEARCH 11"), s("a2 OK done")]
+            + logout("a3")
+        let (engine, sourceTransport) = makeEngine(
+            source: source, destination: mail, store: store,
+            sourceAccountIdentity: "akash@example.com|imap.example.com")
+        let outcome = await engine.runCycle()
+
+        #expect(outcome == MirrorEngine.CycleOutcome())
+        let index = mail.loadIndex()
+        #expect(index.messages.count == 1)
+        #expect(index.uidValidity == validity)
+        #expect(store.load()?.lastMirroredUID == 11)
+        let issues = await sourceTransport.issues()
+        #expect(issues.isEmpty, "\(issues)")
+    }
+
+    @Test func firstRunRecordsTheAccountIdentity() async throws {
+        let store = tempStore()
+        let source = examinePrologue() + logout("a2")
+        let (engine, sourceTransport) = makeEngine(
+            source: source, destination: nil, store: store,
+            sourceAccountIdentity: "demo@example.com|imap.example.com")
+        _ = await engine.runCycle()
+
+        let state = try #require(store.load())
+        #expect(state.sourceAccount == "demo@example.com|imap.example.com")
+        #expect(state.lastMirroredUID == 11)
         let issues = await sourceTransport.issues()
         #expect(issues.isEmpty, "\(issues)")
     }

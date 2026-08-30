@@ -30,12 +30,16 @@ public struct MirrorState: Codable, Sendable, Equatable {
     /// Kept-private counts per configured alias; "other" buckets everything
     /// unattributable. Counts only — never sender or subject.
     public var privateCounts: [String: Int]
+    /// "email|imaphost" of the source these copies came from. Gmail pins INBOX
+    /// UIDVALIDITY to 1 across accounts, so validity alone cannot detect an
+    /// account switch; nil means a build that predates the field wrote this.
+    public var sourceAccount: String?
 
     public init(
         schemaVersion: Int = 1, uidValidity: Int? = nil, lastMirroredUID: Int? = nil,
         inFlight: [InFlight] = [], recentMessageIDs: [String] = [], lastCycleAt: Date? = nil,
         lastError: String? = nil, mirroredCount: Int = 0, stubCount: Int = 0,
-        privateCounts: [String: Int] = [:]
+        privateCounts: [String: Int] = [:], sourceAccount: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.uidValidity = uidValidity
@@ -47,6 +51,7 @@ public struct MirrorState: Codable, Sendable, Equatable {
         self.mirroredCount = mirroredCount
         self.stubCount = stubCount
         self.privateCounts = privateCounts
+        self.sourceAccount = sourceAccount
     }
 
     /// Tolerant decode: missing keys take their defaults so a state file from
@@ -63,6 +68,7 @@ public struct MirrorState: Codable, Sendable, Equatable {
         mirroredCount = try container.decodeIfPresent(Int.self, forKey: .mirroredCount) ?? 0
         stubCount = try container.decodeIfPresent(Int.self, forKey: .stubCount) ?? 0
         privateCounts = try container.decodeIfPresent([String: Int].self, forKey: .privateCounts) ?? [:]
+        sourceAccount = try container.decodeIfPresent(String.self, forKey: .sourceAccount)
     }
 }
 

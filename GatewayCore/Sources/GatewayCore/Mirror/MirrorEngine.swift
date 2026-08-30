@@ -35,6 +35,11 @@ public struct MirrorEngine: Sendable {
         /// How many recent destination messages the crash-recovery dedup scans.
         public var dedupWindow: Int
         public var recentIDCap: Int
+        /// "email|imaphost" of the configured source account. Empty = unknown
+        /// (legacy callers); non-empty lets the cycle detect an account
+        /// switch, which UIDVALIDITY cannot — Gmail pins INBOX to 1 across
+        /// accounts.
+        public var sourceAccountIdentity: String
 
         public init(
             sourceSession: @escaping @Sendable () async throws -> IMAPClient,
@@ -49,7 +54,8 @@ public struct MirrorEngine: Sendable {
             destinationMailbox: String = "INBOX",
             batchLimit: Int = 50,
             dedupWindow: Int = 100,
-            recentIDCap: Int = 500
+            recentIDCap: Int = 500,
+            sourceAccountIdentity: String = ""
         ) {
             self.sourceSession = sourceSession
             self.destinationSession = destinationSession
@@ -64,6 +70,7 @@ public struct MirrorEngine: Sendable {
             self.batchLimit = batchLimit
             self.dedupWindow = dedupWindow
             self.recentIDCap = recentIDCap
+            self.sourceAccountIdentity = sourceAccountIdentity
         }
     }
 
@@ -122,6 +129,39 @@ public struct MirrorEngine: Sendable {
             baseline = uidNext - 1
         } else {
             baseline = try await source.uidSearch("ALL").max() ?? 0
+        }
+
+        // Account switch: UIDVALIDITY cannot detect it — Gmail pins INBOX to 1
+        // on many accounts — so compare the configured identity instead. The
+        // stored copies and the watermark belong to the old account: wipe the
+        // safe mailbox and restart from the new account's baseline. State with
+        // no recorded identity is treated as switched; serving mail that might
+        // be another account's is the worse failure direction.
+        if !deps.sourceAccountIdentity.isEmpty,
+            state.sourceAccount != deps.sourceAccountIdentity {
+            if state.uidValidity != nil || state.lastMirroredUID != nil {
+                let dest = try await openDestination(&destination)
+                try await dest.reset()
+                let notice = try RFC5322Builder.build(OutgoingMessage(
+                    fromAddress: deps.destinationAddress,
+                    to: [deps.destinationAddress],
+                    subject: "MailSentry mirror notice: gateway account changed",
+                    bodyText: """
+                        The gateway account changed, so MailSentry reset the safe \
+                        mailbox and removed the previous account's sanitized \
+                        copies. Mirroring starts from now for the new account; \
+                        older messages remain in the real inbox.
+                        """,
+                    date: Date()))
+                _ = try await dest.append(
+                    mailbox: deps.destinationMailbox, message: notice, internalDate: nil)
+                state = MirrorState(sourceAccount: deps.sourceAccountIdentity)
+                state.uidValidity = uidValidity
+                state.lastMirroredUID = baseline
+                await log("account-switch-reset", uid: nil, outcome: "baseline=\(baseline)")
+                return
+            }
+            state.sourceAccount = deps.sourceAccountIdentity
         }
 
         // First run: record the baseline and mirror only what arrives later.

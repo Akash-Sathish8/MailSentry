@@ -10,5 +10,9 @@ public protocol MirrorDestinationSession: Sendable {
     func examine(_ mailbox: String) async throws -> SelectedMailbox
     func uidSearch(_ criteria: String) async throws -> [Int]
     func fetchSummaries(uids: [Int]) async throws -> [MessageSummary]
+    /// Wipe the mailbox so nothing from a previous source account survives.
+    /// Implementations must publish a strictly new UIDVALIDITY so clients
+    /// discard cached UIDs instead of misreading them.
+    func reset() async throws
     func logout() async
 }

@@ -80,12 +80,6 @@ public struct LocalMailStore: Sendable {
             at: messagesDirectory, withIntermediateDirectories: true)
     }
 
-    public static func appGroup() -> LocalMailStore? {
-        AppGroup.gatewayDirectory.map {
-            LocalMailStore(directory: $0.appendingPathComponent("SafeMailbox", isDirectory: true))
-        }
-    }
-
     // MARK: - Reader API
 
     /// The current index. Missing or corrupt files are rebuilt EMPTY under the
@@ -234,6 +228,19 @@ extension LocalMailStore: MirrorDestinationSession {
                 uid: entry.uid, size: entry.size,
                 envelope: IMAPEnvelope(messageID: entry.messageID.isEmpty ? nil : entry.messageID),
                 internalDate: entry.internalDate)
+        }
+    }
+
+    /// Deleting the index makes the rebuild path publish an empty mailbox
+    /// under a strictly newer UIDVALIDITY; the rebuild also deletes every
+    /// message file, so nothing from the old account can be served again.
+    public func reset() throws {
+        guard let lock = FileLock(url: lockURL) else {
+            throw IMAPError(kind: .commandFailed, message: "cannot open safe mailbox lock")
+        }
+        lock.withLock {
+            try? FileManager.default.removeItem(at: indexURL)
+            _ = rebuildAssumingLocked()
         }
     }
 

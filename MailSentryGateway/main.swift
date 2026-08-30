@@ -286,7 +286,9 @@ func runMirror() async {
         attribution: AddressAttribution.fromSettings(
             defaultMainAddress: sourceAccount.emailAddress),
         activity: ActivityLog.mirrorAppGroup(),
-        findings: FindingStore.appGroup()))
+        findings: FindingStore.appGroup(),
+        sourceAccountIdentity:
+            "\(sourceAccount.emailAddress.lowercased())|\(sourceAccount.imapHost.lowercased())"))
 
     let outcome = await engine.runCycle()
     diag("mirror: cycle done mirrored=\(outcome.mirrored) private=\(outcome.keptPrivate) "
