@@ -231,14 +231,24 @@ def s6_network_drop(ctx):
     finally:
         subprocess.run(["networksetup", "-setairportpower", dev, "on"])
     time.sleep(15)  # let Wi-Fi reassociate
-    state = wait_for_cycle(ctx, cycle_before, timeout=180)
     if not readable:
         return "fail", "safe mailbox was unreadable during the outage"
-    if state is None:
-        return "fail", "no clean cycle after Wi-Fi restored"
-    if state.get("lastError"):
-        return "fail", f"lastError persisted after recovery: {state['lastError']}"
-    return "pass", "mailbox readable throughout; clean cycle after restore"
+    # The kickstarted cycle ran during the outage and failed on purpose —
+    # that error surfacing is half the point. Recovery means a LATER cycle
+    # completes clean and clears lastError; give it up to three cycles.
+    ctx.kickstart(ctx.mirror_label)
+    deadline = time.time() + 180
+    state = {}
+    while time.time() < deadline:
+        state = ctx.mirror_state()
+        at = ctx.parse_date(state.get("lastCycleAt"))
+        cycled = at is not None and (cycle_before is None or at > cycle_before)
+        if cycled and not state.get("lastError"):
+            return "pass", "mailbox readable throughout; clean cycle after restore"
+        time.sleep(5)
+    return "fail", (
+        "no clean cycle within 180s of restore "
+        f"(lastError: {state.get('lastError')})")
 
 
 def s7_crash_recovery(ctx):
@@ -304,14 +314,17 @@ def s9_port_conflict(ctx):
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     grabbed = False
     try:
-        for _ in range(40):  # race imapd's KeepAlive respawn for the port
+        # The free window between the old imapd's exit and the KeepAlive
+        # respawn's bind is ~100ms; a 250ms poll loses that race almost every
+        # time. Spin tightly instead — 5ms grain catches the window reliably.
+        for _ in range(4000):
             try:
                 sock.bind(("127.0.0.1", ctx.local_port))
                 sock.listen(1)
                 grabbed = True
                 break
             except OSError:
-                time.sleep(0.25)
+                time.sleep(0.005)
         if not grabbed:
             return "skipped", "lost the bind race to imapd's respawn; rerun the item"
         error_seen = None
@@ -362,16 +375,22 @@ def s11_login_items_disable(ctx):
     ctx.prompt(
         "System Settings -> General -> Login Items: turn MailSentry OFF."
     )
-    time.sleep(5)
-    still_up = []
-    for label in (ctx.mirror_label, ctx.imapd_label):
-        if ctx.launchd_pid(label) is not None:
-            still_up.append(label)
-    try:
-        local_imap(ctx).logout()
-        still_up.append("imapd port still accepting")
-    except Exception:
-        pass
+    # BTM propagates the disable on its own schedule; one early sample is not
+    # a fair reading of "stops honestly". Poll until both agents are gone and
+    # the port refuses — 60s is the line between propagation lag and a lie.
+    deadline = time.time() + 60
+    still_up = ["not yet checked"]
+    while time.time() < deadline and still_up:
+        time.sleep(3)
+        still_up = []
+        for label in (ctx.mirror_label, ctx.imapd_label):
+            if ctx.launchd_pid(label) is not None:
+                still_up.append(label)
+        try:
+            local_imap(ctx).logout()
+            still_up.append("imapd port still accepting")
+        except Exception:
+            pass
     note = ctx.prompt(
         "Does the app show the stopped state (not pretending all is well)? "
         "Type y or n."
@@ -381,14 +400,21 @@ def s11_login_items_disable(ctx):
     if note.lower().startswith("n"):
         return "fail", "app did not surface the disabled state"
     ctx.prompt("Turn MailSentry back ON in Login Items.")
-    deadline = time.time() + 90
+    # BTM applies the re-enable on its own schedule — observed anywhere from
+    # ~60s to several minutes on hardware. The app runs no code until launchd
+    # starts it, so the window measures macOS, not us; 8 minutes is the line
+    # between "BTM being BTM" and something actually wrong.
+    started = time.time()
+    deadline = started + 480
     while time.time() < deadline:
         try:
             local_imap(ctx).logout()
-            return "pass", "both agents stopped when disabled; recovered on re-enable"
+            return "pass", (
+                "both agents stopped when disabled; recovered "
+                f"{int(time.time() - started)}s after re-enable")
         except Exception:
             time.sleep(3)
-    return "fail", "imapd did not come back within 90s of re-enable"
+    return "fail", "imapd did not come back within 8min of re-enable"
 
 
 def s12_throttle_burst(ctx):
