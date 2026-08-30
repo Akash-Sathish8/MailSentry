@@ -118,6 +118,24 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
    counts.
 7. **Onboarding threat screen**: the "Email is untrusted input to AI systems" explainer.
 
+## Demo video (required — attach in App Store Connect or link in review notes)
+
+Reviewers often cannot easily test Mail-extension apps (2.1 "unable to verify
+functionality" is the most likely real-world rejection). One continuous screen
+recording defuses it and shows the helper-exec and Login Items flows as
+user-configured. Five shots, in order:
+
+1. Mail → Settings → Extensions → enabling MailSentry.
+2. "Create Test Message" in onboarding → the message arriving flagged in the inbox.
+3. The finding's evidence view (hidden text made visible, detector + confidence).
+4. Gateway setup: config snippet copied into an MCP client, an agent action landing
+   in Approvals, and the approve/deny click.
+5. Safe Mailbox: enabling it, approving the two Login Items in System Settings, and
+   an IMAP client connecting to 127.0.0.1:1143 with the app-generated credentials.
+
+Same redaction rules as screenshots: demo account only, no personal mail, password
+fields hidden.
+
 ## App Review notes (paste into the Review Notes field)
 
 > MailSentry has three cooperating pieces, all in this one app:
@@ -163,12 +181,18 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 > user in Settings, and accepts no inbound network connections from other machines.
 > Nothing is transmitted to the developer; the app has no analytics.
 >
+> About other apps launching the helper: MCP clients (e.g. Claude Desktop) launch
+> the configured server binary and speak JSON-RPC over stdin/stdout — the standard
+> MCP mechanism — and only after the user pastes the snippet from MailSentry's
+> Settings into the client's own config. The helper is sandboxed, signed with our
+> Team ID, uses only public API, and gives agents less access, not more: sanitized
+> reads, and no send/move/flag without per-action approval in the app.
+>
 > Demo account for review: agentakash305@gmail.com (IMAP: imap.gmail.com:993) with an
 > app-specific password. SECURITY: generate a fresh app password at submission time and
 > paste it ONLY into the App Store Connect review-notes field. This repo is public;
 > credentials must never appear here.
-> Demo video: optional but recommended; record the test-message flow, extension enable,
-> and Login Items approval.
+> A demo video is attached; it shows the full test flow (shot list in this doc).
 
 ## Submission checklist (Connect side)
 
@@ -177,6 +201,7 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 - [ ] Support + privacy policy URLs live (curl 200 before submitting)
 - [ ] Privacy label: Data Not Collected
 - [ ] Screenshots uploaded (list above)
+- [ ] Demo video recorded per the shot list above and attached (or linked in review notes)
 - [ ] Review notes pasted + fresh demo app password (Connect field only, never this repo)
 - [ ] Export compliance: No
 - [ ] Pricing: Free
