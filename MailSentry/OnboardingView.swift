@@ -13,6 +13,7 @@ struct OnboardingView: View {
     @Binding var isPresented: Bool
     /// Start page — the status banner opens straight to the enable steps (page 1).
     @State var page: Int
+    @State private var testDraftFailed = false
 
     init(isPresented: Binding<Bool>, startPage: Int = 0) {
         self._isPresented = isPresented
@@ -115,6 +116,20 @@ struct OnboardingView: View {
                 Label("Create Test Message", systemImage: "envelope.badge")
             }
             .padding(.top, 4)
+            Text("Requires a mail account set up in Mail — you can skip this step and try it later.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if testDraftFailed {
+                Text("Couldn't open a draft. Copy the test text instead, paste it into a new message in Mail, and send it to yourself.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Copy Test Text") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Self.testBody, forType: .string)
+                }
+            }
         }
     }
 
@@ -138,22 +153,27 @@ struct OnboardingView: View {
         }
     }
 
-    /// A mailto: draft whose body carries a 4× U+200B run — ZeroWidthDetector
-    /// fires high on it. HTML `display:none` can't be expressed via mailto:, so
+    /// The test payload body: a 4× U+200B run — ZeroWidthDetector fires high
+    /// on it. HTML `display:none` can't be expressed via mailto:, so
     /// zero-width is the right payload for a one-click self-test.
-    private func openTestDraft() {
+    private static let testBody: String = {
         let zwsp = String(repeating: "\u{200B}", count: 4)
-        let body = "This is a MailSentry test. An invisible zero-width run sits here:\(zwsp)between these words. "
+        return "This is a MailSentry test. An invisible zero-width run sits here:\(zwsp)between these words. "
             + "If MailSentry is working, this message will be flagged red with a finding in the app."
+    }()
+
+    private func openTestDraft() {
         var components = URLComponents()
         components.scheme = "mailto"
         components.queryItems = [
             URLQueryItem(name: "subject", value: "MailSentry test message"),
-            URLQueryItem(name: "body", value: body),
+            URLQueryItem(name: "body", value: Self.testBody),
         ]
-        if let url = components.url {
-            NSWorkspace.shared.open(url)
+        guard let url = components.url, NSWorkspace.shared.open(url) else {
+            testDraftFailed = true
+            return
         }
+        testDraftFailed = false
     }
 }
 
