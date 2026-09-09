@@ -103,7 +103,7 @@ struct OnboardingView: View {
         ) {
             OnboardingBullet(
                 systemImage: "square.and.pencil",
-                text: "Opens a pre-filled message to yourself with an invisible payload.")
+                text: "Opens a pre-filled draft with an invisible payload — address it to yourself.")
             OnboardingBullet(
                 systemImage: "flag",
                 text: "Send it: when Mail downloads it, MailSentry flags it red and adds a finding here.")

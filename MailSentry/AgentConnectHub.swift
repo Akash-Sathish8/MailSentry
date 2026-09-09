@@ -246,8 +246,13 @@ struct AgentConnectHub: View {
             NSPasteboard.general.setString(text, forType: .string)
             note = "Copied."
         case .open(let url):
-            NSWorkspace.shared.open(url)
-            note = "Opening…"
+            // open returns false with no OS dialog when nothing handles the
+            // scheme (e.g., a cursor:// link with Cursor not installed).
+            if NSWorkspace.shared.open(url) {
+                note = "Opening…"
+            } else {
+                note = "That app isn't installed — use Copy JSON Instead."
+            }
         case .exportBundle:
             exportBundle()
         }
