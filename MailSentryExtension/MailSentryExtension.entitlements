@@ -4,9 +4,9 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
-	<!-- Explicitly no network: the extension must never be able to phone home. -->
-	<key>com.apple.security.network.client</key>
-	<false/>
+	<!-- Deliberately no network entitlement: the extension must never be able
+	     to phone home. Absence is the only valid spelling — App Review rejects
+	     a boolean entitlement that is present with a false value (2.4.5i). -->
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>6LUH3937N2.com.akashsathish.mailsentry</string>
