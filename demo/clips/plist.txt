@@ -1,0 +1,6 @@
+file '/Users/akashsathish/Projects/MailSentry/demo/clips/pclip_1.mp4'
+file '/Users/akashsathish/Projects/MailSentry/demo/clips/pclip_2.mp4'
+file '/Users/akashsathish/Projects/MailSentry/demo/clips/pclip_3.mp4'
+file '/Users/akashsathish/Projects/MailSentry/demo/clips/pclip_4.mp4'
+file '/Users/akashsathish/Projects/MailSentry/demo/clips/pclip_5.mp4'
+file '/Users/akashsathish/Projects/MailSentry/demo/clips/pclip_6.mp4'
