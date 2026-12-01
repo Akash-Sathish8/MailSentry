@@ -46,13 +46,4 @@ enum IMAPCommandEncoder {
         }
         return cleaned
     }
-
-    /// INTERNALDATE comes from the source server — server data the safe
-    /// mailbox stores and later serves back inside FETCH responses. Validate
-    /// against the strict RFC 3501 date-time shape or drop it.
-    static func validatedInternalDate(_ raw: String) -> String? {
-        let pattern = #"^[ 0-3]?\d-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}$"#
-        guard raw.range(of: pattern, options: .regularExpression) != nil else { return nil }
-        return raw
-    }
 }

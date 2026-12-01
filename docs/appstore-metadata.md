@@ -1,8 +1,8 @@
 # App Store metadata: MailSentry 1.0
 
 Everything App Store Connect needs, drafted under the CLAUDE.md precision rules. Copy from
-here verbatim; do not improvise claims in Connect. Rewritten 2026-08-26 for the M7 local
-Safe Mailbox (no separate account; local-only serving). The only value not in this doc is
+here verbatim; do not improvise claims in Connect. Rewritten 2026-12-01 for build 3, which
+removes the Safe Mailbox. The only value not in this doc is
 the demo app password, which goes directly into Connect at submission time.
 
 ## Identity
@@ -37,20 +37,15 @@ the demo app password, which goes directly into Connect at submission time.
 > Connect AI agents (like Claude) through MailSentry's local gateway instead of handing
 > them your mailbox password. Agents read your mail with hidden content already removed,
 > and every action they request (sending, moving, flagging) waits for your explicit
-> approval, with rate limits even after you approve. You can also enable the Safe Mailbox:
-> MailSentry continuously copies sanitized versions of new inbox mail into a local,
-> read-only mailbox on your Mac and serves it to agents over a local-only connection with
-> app-generated credentials, so any agent, in any app, can read the sanitized copies
-> without ever holding credentials to your real mailbox. There is no second account to
-> create, and sanitized copies never leave your Mac.
+> approval, with rate limits even after you approve. Agents see only mail addressed to
+> your main address; mail to your aliases stays private.
 >
 > HONEST LIMITS
 > • The Mail extension scans new messages processed by Apple Mail after you enable it; it
 >   cannot scan your existing inbox, and it is not a firewall: apps holding their own mail
 >   credentials read your mail directly, outside MailSentry's control.
-> • Detection scanning happens on your Mac. Safe Mailbox copies are stored on your Mac
->   and served only over a connection that never leaves it; MailSentry operates no
->   servers and receives nothing.
+> • Detection scanning happens on your Mac. The gateway connects only to your own mail
+>   provider; MailSentry operates no servers and receives nothing.
 > • Quarantine is best-effort (moves flagged mail to Junk); sanitized does not mean
 >   trustworthy; instructions written in visible text pass through.
 > • Nothing is collected: no analytics, no accounts, and the Mail extension has no network
@@ -58,7 +53,7 @@ the demo app password, which goes directly into Connect at submission time.
 
 Banned phrasings (never use in any Connect field): "firewall", "every incoming email",
 "blocks AI agents", "military-grade"/"bulletproof", and never "entirely on-device" in a
-sentence that covers the Safe Mailbox.
+sentence that covers the gateway.
 
 ## Keywords (100 chars max)
 
@@ -90,11 +85,9 @@ risk and a precision-rule violation. Do not reintroduce it.)
 > flagged content are stored on your Mac in the app's private container (never full
 > message bodies), and you can erase them at any time in Settings.
 >
-> If you set up the agent gateway or the Safe Mailbox, your mail credentials are stored
-> only in the macOS keychain on your Mac and are used only to connect directly to your own
-> mail provider. Safe Mailbox copies are stored on your Mac and served to your local AI
-> tools only over a connection that never leaves your Mac (127.0.0.1). Nothing is ever
-> sent to the developer.
+> If you set up the agent gateway, your mail credentials are stored only in the macOS
+> keychain on your Mac and are used only to connect directly to your own mail provider.
+> Nothing is ever sent to the developer.
 >
 > Contact: akakash.sathish@gmail.com
 
@@ -113,25 +106,21 @@ Seed real-looking data first (send test messages with payloads; run one gateway 
 3. **Message flagged in Apple Mail**: Mail inbox with the red background/flag applied.
 4. **Approvals tab**: one pending send with full body visible + Approve/Deny, plus history.
 5. **Gateway settings**: account form + MCP config snippet (redact real address).
-6. **Safe Mailbox settings**: enabled, local connection details visible (host/port/
-   username, regenerate password), status section populated with mirrored/kept-private
-   counts.
-7. **Onboarding threat screen**: the "Email is untrusted input to AI systems" explainer.
+6. **Onboarding threat screen**: the "Email is untrusted input to AI systems" explainer.
 
 ## Demo video (required — attach in App Store Connect or link in review notes)
 
 Reviewers often cannot easily test Mail-extension apps (2.1 "unable to verify
 functionality" is the most likely real-world rejection). One continuous screen
-recording defuses it and shows the helper-exec and Login Items flows as
-user-configured. Five shots, in order:
+recording defuses it and shows the helper-exec flow as user-configured. The existing
+`demo/` video shows the removed Safe Mailbox and must be re-cut before use. Four shots,
+in order:
 
 1. Mail → Settings → Extensions → enabling MailSentry.
 2. "Create Test Message" in onboarding → the message arriving flagged in the inbox.
 3. The finding's evidence view (hidden text made visible, detector + confidence).
 4. Gateway setup: config snippet copied into an MCP client, an agent action landing
    in Approvals, and the approve/deny click.
-5. Safe Mailbox: enabling it, approving the two Login Items in System Settings, and
-   an IMAP client connecting to 127.0.0.1:1143 with the app-generated credentials.
 
 Same redaction rules as screenshots: demo account only, no personal mail, password
 fields hidden.
@@ -144,16 +133,9 @@ fields hidden.
 >    downloads and flags ones containing hidden text aimed at AI assistants. It is
 >    sandboxed with NO network entitlement; it cannot phone home by construction.
 > 2. A companion app that shows the evidence for each finding.
-> 3. An embedded helper (Contents/Helpers) used two ways, both optional and user-configured:
->    an MCP stdio server that AI agent apps (e.g. Claude Desktop) launch so agents read
->    sanitized mail and need the user's approval in-app for every send/move/flag action;
->    and two background LaunchAgents (SMAppService, user-approvable in System Settings →
->    Login Items, embedded plists in Contents/Library/LaunchAgents): one copies sanitized
->    versions of new inbox mail every 60 seconds into a local, read-only "Safe Mailbox"
->    in the app's container, and one serves that mailbox over a loopback-only IMAP
->    endpoint (127.0.0.1:1143) with app-generated credentials, so AI tools never need
->    real mailbox credentials. No second account is involved; sanitized copies never
->    leave the Mac.
+> 3. An embedded helper (Contents/Helpers), optional and user-configured: an MCP
+>    stdio server that AI agent apps (e.g. Claude Desktop) launch so agents read sanitized
+>    mail and need the user's approval in-app for every send/move/flag action.
 >
 > Why the app asks for mail credentials: the helper connects directly to the user's own
 > IMAP/SMTP servers (TLS, ports 993/465) using an app-specific password the user creates.
@@ -167,19 +149,13 @@ fields hidden.
 > send yourself a benign message containing hidden zero-width characters; when Mail
 > downloads it, it is flagged and appears in the app's Findings list.
 >
-> To test the gateway/Safe Mailbox (optional): Settings → Gateway, enter an IMAP account
-> and app password (demo account below). Then Settings → Safe Mailbox → enable, and
-> approve the two background items in System Settings → Login Items. Connection details
-> for the local read-only endpoint (host, port, username, password regeneration) appear
-> in the same Safe Mailbox pane; any IMAP client or agent on the machine can connect to
-> 127.0.0.1:1143 with them to read the sanitized copies.
+> To test the gateway (optional): Settings → Gateway, enter an IMAP account and app
+> password (demo account below), press Test Connection, then copy the config snippet
+> into an MCP client such as Claude Desktop.
 >
-> About the helper's com.apple.security.network.server entitlement: the Safe Mailbox
-> feature serves sanitized mail copies to the user's local AI tools over a
-> loopback-only IMAP endpoint (bound to 127.0.0.1, loopback interface required,
-> login with app-generated credentials). It is off by default, enabled only by the
-> user in Settings, and accepts no inbound network connections from other machines.
-> Nothing is transmitted to the developer; the app has no analytics.
+> Changed since build 2: the Safe Mailbox was removed. The app no longer installs any
+> background items, no longer listens on any port, and no longer holds the
+> com.apple.security.network.server entitlement.
 >
 > About other apps launching the helper: MCP clients (e.g. Claude Desktop) launch
 > the configured server binary and speak JSON-RPC over stdin/stdout — the standard
@@ -207,4 +183,4 @@ fields hidden.
 - [ ] Pricing: Free
 - [ ] DSA trader status declared (non-trader) under Business → Agreements → Compliance
 - [ ] Age rating questionnaire (expanded 2025/26 version; all content = None)
-- [ ] Build uploaded from Xcode Organizer (Release, all targets 1.0/1)
+- [ ] Build uploaded from Xcode Organizer (Release, all targets 1.0/3)

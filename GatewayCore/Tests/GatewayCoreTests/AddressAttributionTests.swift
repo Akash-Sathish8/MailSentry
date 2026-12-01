@@ -48,7 +48,7 @@ import GatepostCore
     // MARK: - The rule
 
     private let attribution = AddressAttribution(
-        mainAddress: "akash@example.com", aliases: ["akash+shop@example.com"])
+        mainAddress: "akash@example.com")
 
     @Test func mainInToAttributes() {
         #expect(attribution.isAttributed(to: ["akash@example.com"], cc: [], deliveredTo: []))
@@ -73,15 +73,6 @@ import GatepostCore
         #expect(!gmail.isAttributed(to: ["somemailboxowner+news@gmail.com"], cc: [], deliveredTo: []))
     }
 
-    @Test func matchedAliasLabelsKnownAliases() {
-        #expect(
-            attribution.matchedAlias(to: ["akash+shop@example.com"], cc: [], deliveredTo: [])
-                == "akash+shop@example.com")
-        #expect(
-            attribution.matchedAlias(to: ["akash+unlisted@example.com"], cc: [], deliveredTo: [])
-                == nil)
-    }
-
     @Test func fullHeaderPathUsesToCcAndDeliveredTo() {
         let raw = Data("""
         Delivered-To: akash@example.com\r
@@ -103,12 +94,9 @@ import GatepostCore
         let settings = Settings(suiteName: "attr-test-\(UUID().uuidString)")
         let derived = AddressAttribution.fromSettings(settings, defaultMainAddress: "acct@example.com")
         #expect(derived.mainAddress == "acct@example.com")
-        #expect(derived.aliases.isEmpty)
 
-        settings.setMirrorMainAddress("real@example.com")
-        settings.setMirrorAliases(["real+shop@example.com"])
+        settings.setAgentMainAddress("real@example.com")
         let overridden = AddressAttribution.fromSettings(settings, defaultMainAddress: "acct@example.com")
         #expect(overridden.mainAddress == "real@example.com")
-        #expect(overridden.aliases == ["real+shop@example.com"])
     }
 }

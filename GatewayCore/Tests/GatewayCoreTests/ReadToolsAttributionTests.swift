@@ -8,7 +8,7 @@ import GatepostCore
 /// indistinguishable from absent mail.
 @Suite struct ReadToolsAttributionTests {
     private static let attribution = AddressAttribution(
-        mainAddress: "akash@example.com", aliases: ["akash+shop@example.com"])
+        mainAddress: "akash@example.com")
 
     private func makeContext(_ transcript: String, store: FindingStore? = nil) throws
         -> (GatewayToolContext, ScriptedTransport)
@@ -64,7 +64,6 @@ import GatepostCore
         #expect(deliveredToOnly?.envelope?.subject == "Bcc style", "header fields literal must not clobber the envelope")
         let ccMessage = summaries.first { $0.uid == 204 }
         #expect(ccMessage?.envelope?.cc.first?.email == "a.kash@example.com")
-        #expect(summaries.allSatisfy { !$0.hasMirrorHeader })
         let issues = await transport.issues()
         #expect(issues.isEmpty, "\(issues)")
     }

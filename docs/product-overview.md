@@ -1,5 +1,8 @@
 # MailSentry — Product Overview & Mac App Store Plan
 
+> **2026-12-01:** the Safe Mailbox was removed in build 3. The status, soak and plan
+> sections below are the August 2026 record and may still mention it.
+
 Drafted 2026-08-26 during the submission sprint. This document is descriptive and
 decision-support: it says what the product is, where it stands, and how to win on the
 Mac App Store. **CLAUDE.md remains the source of truth for scope**; where this document
@@ -17,17 +20,13 @@ date.
 > instructions in newly downloaded Apple Mail messages, explains the evidence, and can
 > quarantine them — entirely on-device.
 
-One Mac App Store submission, three cooperating pieces around one shared detection core
+One Mac App Store submission, two cooperating pieces around one shared detection core
 (GatepostCore, a hand-written MIME parser + five detectors):
 
 1. **Detector** — a Mail extension that flags new messages containing hidden text inside
    Apple Mail, with an evidence viewer in the companion app.
 2. **Gateway** — a local MCP server so AI agents (Claude Desktop, Claude Code, any MCP
    client) read sanitized mail and need per-action user approval to send, move, or flag.
-3. **Safe Mailbox** — a launchd mirror that copies sanitized versions of new inbox mail
-   into a local store, served read-only to any agent over loopback IMAP
-   (127.0.0.1:1143) with app-generated credentials — the Proton Mail Bridge pattern.
-
 No servers, no analytics, no accounts. Privacy label: **Data Not Collected** (truthful —
 see [Trust model](#how-it-fits-together-trust-model)).
 
@@ -43,7 +42,7 @@ see [Trust model](#how-it-fits-together-trust-model)).
 
 ---
 
-## The three pillars
+## The two pillars
 
 ### 1. Detector (Mail extension)
 
@@ -82,23 +81,10 @@ identity to relay hidden payloads.
 in 1.0 (they require 587 STARTTLS submission, not yet spoken); one account; app-specific
 passwords, no OAuth yet.
 
-### 3. Safe Mailbox (local sanitized mirror)
-
-**What it does.** A launchd agent runs one mirror cycle every 60 s: fetch new inbox mail
-read-only (BODY.PEEK) → sanitize → rebuild as clean text/plain → append to a local store
-in the app group. A second launchd agent serves that store **read-only** over
-loopback-only IMAP (binds 127.0.0.1:1143, loopback interface required, app-generated
-160-bit credentials). Any agent in any app reads sanitized copies without ever holding
-real mailbox credentials. No second account; sanitized copies never leave the Mac.
-
 **Privacy boundary built in:** default-private attribution. Only mail positively
-attributed to the configured main address is mirrored or returned by gateway reads;
+attributed to the configured main address is returned by gateway reads;
 alias-addressed (`user+tag@`), BCC'd, and unattributable mail stays private. Fails
 closed: the agent may see less than the inbox, never more.
-
-**Honest limits:** Mac must be on, awake, logged in; up to 60 s lag; new INBOX mail
-only; attachments/HTML/links stripped; 500 messages / 90 days retention; sanitized ≠
-trustworthy — visible-text instructions pass through.
 
 ---
 
@@ -108,16 +94,15 @@ trustworthy — visible-text instructions pass through.
                        Apple Mail
                            │ new message (MailKit)
                  ┌─────────▼──────────┐
-                 │ MailSentryExtension │  sandbox, network DENIED (network.client=false)
+                 │ MailSentryExtension │  sandbox, no network entitlement
                  └─────────┬──────────┘
                            │ FindingRecords (app group)
-   MCP client        ┌─────▼─────┐        launchd (SMAppService)
-  (Claude etc.)──────▶ Companion │◀───────────┐
-      │ stdio        │    app    │            │
-┌─────▼──────────────┴───────────┴────────────▼─────────────┐
-│ Helper (Contents/Helpers) — one binary, three modes:       │
-│  MCP gateway · mirror (60 s one-shot) · imapd (127.0.0.1)  │
-│  sandbox + network.client + network.server (loopback only) │
+   MCP client        ┌─────▼─────┐
+  (Claude etc.)      │ Companion │
+      │ stdio        │    app    │
+┌─────▼──────────────┴───────────┴───────────────────────────┐
+│ Helper (Contents/Helpers): MCP gateway                     │
+│  sandbox + network.client                                  │
 └────────────────────────────────────────────────────────────┘
          │ TLS 993/465, user's own provider, keychain-only creds
 ```
@@ -127,8 +112,8 @@ trustworthy — visible-text instructions pass through.
 | Target | Sandbox | Network | Other |
 |---|---|---|---|
 | MailSentry (app) | ✅ | none | app group, shared keychain group, user-selected files read-only |
-| MailSentryExtension | ✅ | **explicitly denied** (`network.client=false`) | app group |
-| MailSentryGateway (helper) | ✅ | client + server (server = loopback imapd, commented inline) | app group, shared keychain group |
+| MailSentryExtension | ✅ | none (key absent) | app group |
+| MailSentryGateway (helper) | ✅ | client only | app group, shared keychain group |
 
 **Why "Data Not Collected" is truthful:** no analytics SDK anywhere; the extension cannot
 reach the network by construction; the helper's only network use is the user's own
@@ -201,12 +186,12 @@ exact audience this app targets.
 
 ### Screenshots
 
-The 7-shot list in `docs/appstore-metadata.md` is well-ordered (evidence view first —
-the product's proof — then findings, Mail flag, approvals, gateway, safe mailbox,
+The 6-shot list in `docs/appstore-metadata.md` is well-ordered (evidence view first —
+the product's proof — then findings, Mail flag, approvals, gateway,
 onboarding thesis). Two execution notes:
 
 - Seed data before capture: a few real-pattern flagged messages, one pending send
-  approval with a readable body, non-zero mirrored/kept-private counts.
+  approval with a readable body.
 - 2880×1800 (Retina) over 1280×800; redact the real address in the gateway shot.
 
 ### Review-risk register
@@ -217,8 +202,8 @@ The unusual parts of this app, and where each is already mitigated. The review n
 | # | Risk | Mitigation (already in place) |
 |---|---|---|
 | 1 | Helper binary exec'd by third-party apps (Claude Desktop) from `Contents/Helpers` | G1 probe proved sandbox/keychain/network hold under third-party exec; review notes explain the pattern plainly |
-| 2 | `network.server` entitlement on the helper | Loopback-only by construction (binds 127.0.0.1 + requires loopback interface + LOGIN); inline entitlement comment; dedicated review-notes paragraph |
-| 3 | Two background LaunchAgents | SMAppService (the sanctioned API), user-approvable in Login Items, embedded plists; review notes include the approval steps |
+| 2 | `network.server` entitlement on the helper | Removed in build 3 |
+| 3 | Two background LaunchAgents | Removed in build 3 |
 | 4 | App asks for mail credentials | Keychain-only storage, direct-to-provider TLS, demo account + fresh app password in Connect notes; privacy policy live before submission |
 | 5 | "Security app" claims scrutiny (2.3.1) | Precision rules + banned-phrase list enforced across all copy; fix Finding 1 to close the last inconsistency |
 | 6 | Privacy label challenge (5.1.1/5.1.2) | "Data Not Collected" defensible line-by-line (see Trust model); no analytics SDK to discover |
@@ -253,7 +238,7 @@ the job this week is verifying them in the soak, not adding features.
 |---|---|---|
 | Enabling the Mail extension (Mail → Settings → Extensions) | Onboarding | Step-by-step screen with screenshots; Status view distinguishes Not enabled / Enabled-waiting / Active and **never shows an error just because no mail arrived** |
 | Proving it works | First 2 minutes | "Send yourself a test message" button creates a pre-filled draft with a benign hidden payload — flag appears in Mail, evidence appears in the app. This is the aha moment; it opens the review notes too |
-| Login Items approval (two background agents) + app-password entry | Gateway/Safe Mailbox setup | Settings shows honest state when agents are off; provider autodetect + app-password help links + Test Connection; per-client MCP config snippet with copy button; credentials shown with copy buttons + Regenerate |
+| App-password entry | Gateway setup | Provider autodetect + app-password help links + Test Connection; per-client MCP config snippet with copy button |
 
 Post-1.0 candidates (explicitly not now): guided "connection doctor" for failed IMAP
 setups; onboarding completion detection (auto-advance when the extension goes Active).
@@ -268,10 +253,9 @@ piece of public copy must survive:
 - Detector, **not firewall**; "new messages processed by Apple Mail after enabling" —
   never "every incoming email" or "your whole inbox."
 - Gateway protection applies **only to agents routed through it**.
-- "Sanitized copies never leave your Mac" — **Safe Mailbox copy only**. Gateway copy
+- Never claim mail or copies stay on the Mac for the gateway. Gateway copy
   stays qualified (it connects to the provider; approved sends leave the machine).
-- "Entirely on-device" never appears in a sentence that covers the Safe Mailbox serving
-  path or gateway.
+- "Entirely on-device" never appears in a sentence that covers the gateway.
 - Sanitized ≠ trustworthy; visible-text instructions pass through. Say so.
 - Banned everywhere: "firewall", "every incoming email", "blocks AI agents",
   "military-grade", "bulletproof".
@@ -281,18 +265,13 @@ unless dated):
 
 | Public claim | Ground truth |
 |---|---|
-| "The extension has no network access at all" | `network.client=false` in MailSentryExtension.entitlements |
+| "The extension has no network access at all" | no network key in MailSentryExtension.entitlements |
 | "Every action waits for your explicit approval" | Default policy: all mutating tools queue as `pending_approval`; expiry 15 min; send rate limit 10/hour post-approval |
-| "Served only over a connection that never leaves your Mac" | imapd binds 127.0.0.1 + requires loopback interface (M7d probe PASS) |
-| "Agents… cannot change or send anything through the safe mailbox" | imapd is read-only by construction |
 | "Never full message bodies" stored | FindingRecord stores ~500-char sanitized excerpts; retention setting + erase-all |
-| "No second account to create" | External-destination code removed in M7b (git fd6ad6d) |
-| Rebuilt safe-mailbox copies are clean | M2 corpus invariant: every rebuilt message must itself scan clean |
 
 **Accuracy debt (all three items closed 2026-08-26):** CLAUDE.md dates refreshed to the
 operative ~Sep 5–8 target; benign corpus expanded 72 → 100 (batches committed with the
 precision table); README added. New supporting tooling from the same sprint:
-`scripts/soak/` (conductor for the live soak, see `docs/soak-runbook.md`),
 `tools/gatepost-scan` (bulk FP survey over exported mail), `scripts/lint-claims.py`
 (banned-phrase + Connect field-limit lint, in CI), `scripts/preflight-release.sh`
 (entitlement/version assertions on the built app), `docs/review-defense.md`.
@@ -324,7 +303,7 @@ In rough order; none is committed beyond v1.1:
 |---|---|
 | `CLAUDE.md` | Scope source of truth, precision rules, v1 architecture |
 | `docs/phase2-gateway.md` | Gateway spec + G1–G8 status and deviations |
-| `docs/phase3-mirror.md` | Safe Mailbox spec, M-series status, **the combined soak checklist (submission gate)** |
+| `docs/phase3-mirror.md` | Safe Mailbox spec (removed in build 3; kept as history) |
 | `docs/appstore-metadata.md` | Everything App Store Connect needs, verbatim |
 | `docs/privacy.html` | Live privacy policy (GitHub Pages) |
 | This file | Product overview, MAS plan, claims governance |

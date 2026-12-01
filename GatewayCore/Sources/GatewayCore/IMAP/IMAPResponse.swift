@@ -8,7 +8,6 @@ public enum IMAPCommandStatus: String, Sendable {
 
 public enum IMAPResponseCode: Sendable, Equatable {
     case uidValidity(Int)
-    case uidNext(Int)
     case capability([String])
     case other(String)
 }
@@ -23,7 +22,6 @@ public struct IMAPFetchItem: Sendable, Equatable {
     /// BODY[HEADER.FIELDS (...)] literal — parsed separately from `body` so a
     /// summary fetch carrying header fields can't be mistaken for a body.
     public var headerFields: Data?
-    public var internalDate: String?
     public var truncatedBody: Bool = false
 }
 
@@ -125,8 +123,6 @@ enum IMAPResponseParser {
         switch parts.first?.uppercased() {
         case "UIDVALIDITY" where parts.count > 1 && Int(parts[1]) != nil:
             code = .uidValidity(Int(parts[1])!)
-        case "UIDNEXT" where parts.count > 1 && Int(parts[1]) != nil:
-            code = .uidNext(Int(parts[1])!)
         case "CAPABILITY":
             code = .capability(Array(parts.dropFirst()))
         default:
@@ -171,8 +167,6 @@ enum IMAPResponseParser {
                 }
             case "RFC822.SIZE":
                 if case .atom(let value)? = cursor.next() { item.size = Int(value) }
-            case "INTERNALDATE":
-                if case .quoted(let value)? = cursor.next() { item.internalDate = value }
             case "ENVELOPE":
                 item.envelope = parseEnvelope(cursor: &cursor)
             // Order is load-bearing: the generic BODY[ case below would

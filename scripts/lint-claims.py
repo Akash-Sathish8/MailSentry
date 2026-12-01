@@ -6,7 +6,7 @@ Checks (stdlib only, run from anywhere inside the repo):
      literals in app-target Swift files. Lines that negate or quote-as-banned
      ("not a firewall", "never ...", the banned-lists themselves) are allowed;
      the lint targets the marketing voice, not the rules that forbid it.
-  2. "entirely on-device" in the same line as the Safe Mailbox (the metadata
+  2. "entirely on-device" in the same line as the gateway (the metadata
      doc forbids that combination at sentence scope).
   3. App Store field limits parsed from docs/appstore-metadata.md:
      subtitle <= 30 chars, keywords <= 100 chars.
@@ -70,12 +70,12 @@ def scan_banned(root: Path) -> list[str]:
                         )
                 if (
                     "entirely on-device" in lowered
-                    and "safe mailbox" in lowered
+                    and "gateway" in lowered
                     and not allowed
                 ):
                     violations.append(
                         f"{path.relative_to(root)}:{n}: 'entirely on-device' in a "
-                        f"line covering the Safe Mailbox: {line.strip()[:120]}"
+                        f"line covering the gateway: {line.strip()[:120]}"
                     )
     for glob in SWIFT_GLOBS:
         for path in sorted(root.glob(glob)):

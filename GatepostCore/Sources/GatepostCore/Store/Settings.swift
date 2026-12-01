@@ -85,55 +85,24 @@ public struct Settings: Sendable {
 
     // MARK: - Agent visibility (private-alias channel)
 
-    public static let mirrorMainAddressKey = "mirror.mainAddress"
-    public static let mirrorAliasesKey = "mirror.aliases"
+    /// Stored key predates the rename; changing it would silently drop a saved
+    /// override and change which mail agents can see.
+    public static let agentMainAddressKey = "mirror.mainAddress"
 
     /// The one address agents may see mail for. nil (unset/empty) falls back
     /// to the connected account's address at the call site.
-    public var mirrorMainAddress: String? {
-        let value = defaults.string(forKey: Self.mirrorMainAddressKey)?
+    public var agentMainAddress: String? {
+        let value = defaults.string(forKey: Self.agentMainAddressKey)?
             .trimmingCharacters(in: .whitespaces)
         return value?.isEmpty == false ? value : nil
     }
 
-    public func setMirrorMainAddress(_ address: String?) {
+    public func setAgentMainAddress(_ address: String?) {
         let trimmed = address?.trimmingCharacters(in: .whitespaces)
         if let trimmed, !trimmed.isEmpty {
-            defaults.set(trimmed, forKey: Self.mirrorMainAddressKey)
+            defaults.set(trimmed, forKey: Self.agentMainAddressKey)
         } else {
-            defaults.removeObject(forKey: Self.mirrorMainAddressKey)
-        }
-    }
-
-    /// Known private aliases — labeling and setup validation only; the
-    /// default-private rule keeps unlisted aliases private too.
-    public var mirrorAliases: [String] {
-        defaults.stringArray(forKey: Self.mirrorAliasesKey) ?? []
-    }
-
-    public func setMirrorAliases(_ aliases: [String]) {
-        defaults.set(aliases, forKey: Self.mirrorAliasesKey)
-    }
-
-    // MARK: - Local safe-mailbox server
-
-    public static let mirrorLocalPortKey = "mirror.localPort"
-    public static let mirrorLocalPortDefault: UInt16 = 1143
-
-    /// Port the local safe-mailbox IMAP server listens on (127.0.0.1 only).
-    /// Not a secret — the credential is; UserDefaults keeps it readable by
-    /// the app and both helper modes.
-    public var mirrorLocalPort: UInt16 {
-        let stored = defaults.integer(forKey: Self.mirrorLocalPortKey)
-        guard stored > 0, stored <= 65535 else { return Self.mirrorLocalPortDefault }
-        return UInt16(stored)
-    }
-
-    public func setMirrorLocalPort(_ port: UInt16?) {
-        if let port {
-            defaults.set(Int(port), forKey: Self.mirrorLocalPortKey)
-        } else {
-            defaults.removeObject(forKey: Self.mirrorLocalPortKey)
+            defaults.removeObject(forKey: Self.agentMainAddressKey)
         }
     }
 }

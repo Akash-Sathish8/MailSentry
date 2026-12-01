@@ -1,6 +1,6 @@
 # Envelope with populated fields, then one with every field NIL.
 S: * OK test server ready
-C: a1 UID FETCH 101,102 (UID FLAGS RFC822.SIZE INTERNALDATE ENVELOPE BODY.PEEK[HEADER.FIELDS (DELIVERED-TO X-MAILSENTRY-MIRRORED)])
-S: * 1 FETCH (UID 101 FLAGS (\Seen) RFC822.SIZE 2412 INTERNALDATE "24-Aug-2026 09:00:05 +0000" ENVELOPE ("Mon, 24 Aug 2026 09:00:00 +0000" "Weekly digest" (("Example News" NIL "news" "example.com")) NIL NIL (("Akash" NIL "akash" "example.com")) NIL NIL NIL "<digest-1@example.com>"))
+C: a1 UID FETCH 101,102 (UID FLAGS RFC822.SIZE ENVELOPE BODY.PEEK[HEADER.FIELDS (DELIVERED-TO)])
+S: * 1 FETCH (UID 101 FLAGS (\Seen) RFC822.SIZE 2412 ENVELOPE ("Mon, 24 Aug 2026 09:00:00 +0000" "Weekly digest" (("Example News" NIL "news" "example.com")) NIL NIL (("Akash" NIL "akash" "example.com")) NIL NIL NIL "<digest-1@example.com>"))
 S: * 2 FETCH (UID 102 FLAGS () RFC822.SIZE 812 ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL))
 S: a1 OK FETCH completed

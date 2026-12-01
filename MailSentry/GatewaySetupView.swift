@@ -1,4 +1,5 @@
 import SwiftUI
+import GatepostCore
 import GatewayCore
 
 /// Gateway setup: mail account (stored only in the keychain), connection
@@ -24,6 +25,8 @@ struct GatewaySetupView: View {
     @State private var configured = false
     @State private var statusMessage: String?
     @State private var checking = false
+    @State private var mainAddress = ""
+    private let settings = Settings()
 
     var body: some View {
         Form {
@@ -87,6 +90,17 @@ struct GatewaySetupView: View {
             Section("Connect your AI client") {
                 AgentConnectHub(helperPath: helperPath)
             }
+            Section("What agents can see") {
+                LabeledFormField(
+                    label: "Main address (defaults to your account address)",
+                    placeholder: email.isEmpty ? "you@example.com" : email,
+                    text: $mainAddress)
+                    .onChange(of: mainAddress) { _, newValue in
+                        settings.setAgentMainAddress(newValue)
+                    }
+                Text("Only mail addressed to your main address is visible to agents. Mail to any other address, including aliases like you+banking@example.com, stays private. Changes apply the next time your AI client starts the gateway.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Agent action policy") {
                 Text("Every action an agent requests (sending, moving, marking, flagging) requires your approval in the Approvals tab. Sending always requires approval; that is not configurable.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -136,6 +150,7 @@ struct GatewaySetupView: View {
     }
 
     private func loadExisting() {
+        mainAddress = settings.agentMainAddress ?? ""
         guard let (account, _) = CredentialStore.load() else { return }
         email = account.emailAddress
         displayName = account.displayName ?? ""
@@ -171,7 +186,7 @@ struct GatewaySetupView: View {
         checking = true
         statusMessage = nil
         Task {
-            guard let json = await HelperProcess.check(arguments: ["--check"]) else {
+            guard let json = await HelperProcess.check() else {
                 statusMessage = "The helper did not respond within 30 seconds."
                 checking = false
                 return

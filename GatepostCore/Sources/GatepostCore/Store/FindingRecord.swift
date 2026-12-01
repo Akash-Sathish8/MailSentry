@@ -9,6 +9,7 @@ public struct FindingRecord: Codable, Equatable, Sendable {
     public enum Source: String, Codable, Sendable {
         case mailExtension = "mail-extension"
         case gateway
+        /// Retired producer; kept so records it wrote still decode.
         case mirror
     }
 

@@ -1,16 +1,13 @@
 # Screenshot playbook (real data, no seeding)
 
-Produces the 7 shots listed in `docs/appstore-metadata.md` from *genuine* app
+Produces the 6 shots listed in `docs/appstore-metadata.md` from *genuine* app
 state — real sends, real scans, real approvals. Nothing writes to the app's
-stores except the app itself, so nothing can pollute the soak-verified state
+stores except the app itself, so nothing can pollute the verified state
 or leave a fake pending action behind.
-
-Run this AFTER the soak (the safe-mailbox counts it leaves behind are exactly
-the "status section populated" the shot list wants).
 
 ## Prep (15 min)
 
-1. `export MAILSENTRY_SOAK_SMTP_*` as in `docs/soak-runbook.md`, then:
+1. Export `MAILSENTRY_SOAK_SMTP_HOST`, `_USER` and `_PASS` for the demo account, then:
 
    ```sh
    python3 scripts/screenshot-seeds.py
@@ -37,14 +34,12 @@ the "status section populated" the shot list wants).
 | 3 | Flag in Apple Mail | Mail.app inbox | The seeded messages with red/orange backgrounds; hide any personal mail (use the demo account's Mail profile only) |
 | 4 | Approvals | Approvals tab | The unapproved send with full body + Approve/Deny; at least one history row |
 | 5 | Gateway settings | Settings → Gateway | Config snippet visible; **redact the account address** if not the demo one |
-| 6 | Safe Mailbox settings | Settings → Safe Mailbox | Connection details, mirrored + kept-private counts non-zero (left over from the soak) |
-| 7 | Onboarding threat screen | Re-run onboarding (or fresh user account) | The "Email is untrusted input to AI systems" explainer |
+| 6 | Onboarding threat screen | Re-run onboarding (or fresh user account) | The "Email is untrusted input to AI systems" explainer |
 
 ## Redaction checklist (before upload)
 
 - No personal email addresses anywhere (demo account only).
 - No real names in message senders other than the demo identity.
-- The Safe Mailbox password stays hidden (bullets) in shot 6.
 - Menu bar clock/battery are fine; hide personal menu bar extras.
 
 ## After

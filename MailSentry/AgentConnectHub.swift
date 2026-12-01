@@ -157,7 +157,7 @@ enum KnownAgentClients {
                     ClientAction(label: "Copy Command Path", kind: .copy(helperPath)),
                     ClientAction(label: "Copy Python Starter", kind: .copy(pythonStarter)),
                 ],
-                steps: "Launch the command and speak MCP JSON-RPC over stdin and stdout, one message per line; the starter shows the handshake. Read-only agents can skip MCP entirely and read the Safe Mailbox over IMAP with the credentials in the Safe Mailbox tab.",
+                steps: "Launch the command and speak MCP JSON-RPC over stdin and stdout, one message per line; the starter shows the handshake.",
                 preview: pythonStarter),
         ]
     }

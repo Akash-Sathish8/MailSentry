@@ -55,8 +55,8 @@ if role == 'extension':
 elif role == 'helper':
     if not truthy('com.apple.security.network.client'):
         problems.append('network.client missing')
-    if not truthy('com.apple.security.network.server'):
-        problems.append('network.server missing (Safe Mailbox serving breaks)')
+    if truthy('com.apple.security.network.server'):
+        problems.append('network.server present (nothing listens since the Safe Mailbox was removed)')
     groups = ents.get('com.apple.security.application-groups', [])
     if '6LUH3937N2.com.akashsathish.mailsentry' not in groups:
         problems.append('app group missing')

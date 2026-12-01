@@ -1,5 +1,8 @@
 # Reply to App Review — Guideline 2.1 (Information Needed)
 
+> Written for build 1; Safe Mailbox references removed 2026-12-01 for build 3. The
+> attached-video description must match a re-cut video before this is sent again.
+
 Submission ID 4fa80547-2be9-405b-bd2b-d6f1d4f35553 · macOS App 1.0 (1).
 Paste the block below into **Reply to App Review**, and also paste it into
 **App Review Information → Notes** so future submissions carry it. Attach
@@ -22,13 +25,11 @@ app and walks the core flow — enabling the Mail extension in Apple Mail,
 creating a benign test message with hidden text, the message arriving flagged
 in the inbox, the evidence view that reveals the hidden content with the
 detector and confidence, then the optional agent gateway (an approval being
-granted) and the optional local Safe Mailbox.
+granted).
 The app has no account registration, login, or account-deletion flow; no paid
 content, purchases, or subscriptions; and no user-generated content, so those
-flows are not shown. The only permission prompts are user-initiated and shown
-in the recording: enabling the extension inside Apple Mail, and (for the
-optional Safe Mailbox) approving two background items in System Settings →
-Login Items. The app requests no location, contacts, camera, microphone, or
+flows are not shown. The only permission step is user-initiated and shown in
+the recording: enabling the extension inside Apple Mail. The app requests no location, contacts, camera, microphone, or
 App Tracking Transparency access.
 
 **2. Devices and operating systems tested.**
@@ -61,12 +62,9 @@ machine:
 4. When Apple Mail downloads it, the message is flagged in the inbox and the
    finding — with the hidden text made visible — appears in MailSentry's
    Findings list.
-Optional gateway / Safe Mailbox: Settings → Gateway, enter the demo IMAP
-account + app password; then Settings → Safe Mailbox → enable, and approve the
-two background items in System Settings → Login Items. The local read-only
-endpoint's host/port/username/password appear in that same pane; any IMAP
-client on the machine can connect to 127.0.0.1:1143 to read the sanitized
-copies.
+Optional gateway: Settings → Gateway, enter the demo IMAP account + app
+password, press Test Connection, then copy the config snippet into an MCP
+client.
 Demo account: agentakash305@gmail.com (IMAP imap.gmail.com:993, SMTP
 smtp.gmail.com:465). App-specific password: [PASTE FRESH PASSWORD IN CONNECT
 ONLY].
@@ -79,9 +77,8 @@ using the app's own code (the Mail extension holds no network entitlement at
 all). The only external network endpoint any component contacts is **the
 user's own email provider**, over standard IMAP/SMTP with TLS (e.g. Gmail at
 imap.gmail.com:993 / smtp.gmail.com:465), using an app-specific password the
-user supplies; this is used only by the optional gateway/Safe Mailbox
-features. For AI-agent interoperability the app can expose a **local** helper
-over the open Model Context Protocol (MCP); this is a local stdio/loopback
+user supplies; this is used only by the optional gateway. For AI-agent interoperability the app can expose a **local** helper
+over the open Model Context Protocol (MCP); this is a local stdio
 mechanism that a user's own AI client launches — it sends nothing to the
 developer.
 

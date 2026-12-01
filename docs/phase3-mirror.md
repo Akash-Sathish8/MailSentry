@@ -1,5 +1,14 @@
 # Phase 3 — Agent-Safe Mailbox (on-device mirror)
 
+> **REMOVED 2026-12-01 (build 3, owner decision).** Kept as history; none of this ships.
+> The gateway already sanitizes on read, so the mirror mainly served agents that speak
+> only IMAP, at the cost of a second copy of the mail, two background items, and a local
+> server. Default-private address attribution survives in the gateway
+> (`GatewayCore/Sources/GatewayCore/Policy/AddressAttribution.swift`).
+> Correction: "physically cannot read raw mail" below overclaims. It held only for agents
+> whose sole route to mail was the safe-mailbox credentials; an agent with Full Disk
+> Access can read Apple Mail's local store directly.
+
 Status: **M7 code complete, 2026-08-25** (M7a–M7g: local safe mailbox replacing the external account — owner decision 2026-08-25 supersedes separate-account mode; external-destination code removed, git history preserves it). Next: live smoke (enable in Settings, agent read via imaplib), then the compressed soak below, then submission packaging. One product — detector + gateway + safe mailbox — in one submission (~Sep 5–8 target).
 
 Deviations recorded during M2/M3 (both strengthen or simplify; spec wording above is authoritative otherwise):

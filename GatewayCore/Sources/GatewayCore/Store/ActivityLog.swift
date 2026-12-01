@@ -47,12 +47,6 @@ public actor ActivityLog {
         AppGroup.gatewayDirectory.map { ActivityLog(directory: $0) }
     }
 
-    /// The mirror runs in its own process; ActivityLog is single-process, so
-    /// the mirror writes its own file rather than sharing the gateway's.
-    public static func mirrorAppGroup() -> ActivityLog? {
-        AppGroup.gatewayDirectory.map { ActivityLog(directory: $0, fileName: "mirror-activity.log") }
-    }
-
     public func append(_ entry: ActivityEntry) {
         guard var line = try? encoder.encode(entry) else { return }
         line.append(0x0A)

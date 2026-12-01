@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Four-screen first-run flow: explain the threat, show how to enable, offer
 /// a self-addressed test message, and introduce the agent side (gateway,
-/// Safe Mailbox, alias privacy) in one closing screen (fourth screen added by
+/// alias privacy) in one closing screen (fourth screen added by
 /// owner decision 2026-08-25; supersedes the original three-screen spec).
 /// Gated on a standard-defaults flag (not
 /// the app group — onboarding is a per-machine app concern, and the group is
@@ -145,11 +145,8 @@ struct OnboardingView: View {
                 systemImage: "checkmark",
                 text: "Hidden content is removed, and every send or move needs your approval.")
             OnboardingBullet(
-                systemImage: "tray",
-                text: "Safe Mailbox: sanitized copies of new mail on your Mac, readable by any agent over a local-only connection.")
-            OnboardingBullet(
                 systemImage: "at",
-                text: "Aliases like you+banking@gmail.com stay private automatically. Set up both in Settings.")
+                text: "Aliases like you+banking@gmail.com stay private automatically. Set this up in Settings.")
         }
     }
 

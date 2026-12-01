@@ -128,11 +128,11 @@ Tools: `send_message(to, subject, body_text, in_reply_to?)`, `move_message(id, m
 
 Commit tag: `[G#]`. Stop after G4 for owner review before the write path lands.
 
-## G8 live soak checklist (submission gate, run together with the phase 3 soak)
+## G8 live soak checklist (submission gate)
 
 Real account configured in Settings → Gateway, a real MCP client (Claude Desktop or
 Claude Code) launching the bundled helper. Record results here before submission.
-~15 minutes; same sitting as the mirror soak.
+~15 minutes.
 
 **Record 2026-08-30:** items 1–3 verified on the shipping build via a scripted MCP
 stdio client against the demo account, with two planted `display:none`

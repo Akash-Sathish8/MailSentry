@@ -1,8 +1,8 @@
 import Foundation
 import GatepostCore
 
-/// The private-alias channel's one rule, enforced in two places (mirror and
-/// gateway read tools): a message is agent-visible ONLY when positively
+/// The private-alias channel's one rule, enforced in the gateway read tools:
+/// a message is agent-visible ONLY when positively
 /// attributed to the main address — the canonical main address appears in
 /// To, Cc, or Delivered-To. Everything else (alias-addressed, BCC'd,
 /// unattributable) stays private. Fail closed: ambiguity means private.
@@ -11,18 +11,12 @@ import GatepostCore
 /// Gmail. A miss in either direction fails closed.
 public struct AddressAttribution: Sendable, Equatable {
     public var mainAddress: String
-    /// Known aliases, used only for labeling (kept-private counts) and setup
-    /// validation — default-private already excludes unlisted aliases.
-    public var aliases: [String]
 
-    public init(mainAddress: String, aliases: [String] = []) {
+    public init(mainAddress: String) {
         self.mainAddress = mainAddress
-        self.aliases = aliases
     }
 
-    /// One canonical form serves attribution matching, the mirror's
-    /// source==destination refusal, and alias==main rejection: lowercase,
-    /// googlemail.com → gmail.com, Gmail dot-insensitivity on the local part
+    /// Canonical form for attribution matching: lowercase, googlemail.com → gmail.com, Gmail dot-insensitivity on the local part
     /// before any '+'. Plus-tags are NEVER stripped — `user+tag` not equaling
     /// `user` IS the alias mechanism.
     public static func canonical(_ address: String) -> String {
@@ -84,17 +78,6 @@ public struct AddressAttribution: Sendable, Equatable {
         return (to + cc + deliveredTo).contains { Self.canonical($0) == main }
     }
 
-    /// Which configured alias this message matched, for kept-private counts.
-    /// nil when it matched no listed alias (the "other" bucket).
-    public func matchedAlias(to: [String], cc: [String], deliveredTo: [String]) -> String? {
-        let known = aliases.map { (canonical: Self.canonical($0), original: $0) }
-        for candidate in deliveredTo + to + cc {
-            let form = Self.canonical(candidate)
-            if let hit = known.first(where: { $0.canonical == form }) { return hit.original }
-        }
-        return nil
-    }
-
     // MARK: - Adapters
 
     /// Summary path (list/search): envelope To/Cc plus the Delivered-To
@@ -106,14 +89,7 @@ public struct AddressAttribution: Sendable, Equatable {
             deliveredTo: summary.deliveredTo.flatMap(Self.addresses(inHeaderValue:)))
     }
 
-    public func matchedAlias(_ summary: MessageSummary) -> String? {
-        matchedAlias(
-            to: summary.envelope?.to.compactMap(\.email) ?? [],
-            cc: summary.envelope?.cc.compactMap(\.email) ?? [],
-            deliveredTo: summary.deliveredTo.flatMap(Self.addresses(inHeaderValue:)))
-    }
-
-    /// Full-parse path (get_message and the mirror), over raw message headers.
+    /// Full-parse path (get_message), over raw message headers.
     public func isAttributed(headers: [MIMEPart.Header]) -> Bool {
         isAttributed(
             to: values(named: "To", in: headers),
@@ -134,8 +110,6 @@ public struct AddressAttribution: Sendable, Equatable {
     public static func fromSettings(
         _ settings: Settings = Settings(), defaultMainAddress: String
     ) -> AddressAttribution {
-        AddressAttribution(
-            mainAddress: settings.mirrorMainAddress ?? defaultMainAddress,
-            aliases: settings.mirrorAliases)
+        AddressAttribution(mainAddress: settings.agentMainAddress ?? defaultMainAddress)
     }
 }

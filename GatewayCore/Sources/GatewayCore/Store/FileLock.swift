@@ -2,8 +2,8 @@ import Foundation
 
 /// Advisory cross-process mutex via `flock(2)` on a file in the app group.
 /// The kernel releases the lock when the holding process dies, so a crashed
-/// holder never leaves a stale lock behind — the property the one-cycle
-/// mirror runtime and the multi-process gateway both rely on.
+/// holder never leaves a stale lock behind — the property the multi-process
+/// gateway relies on.
 public final class FileLock: @unchecked Sendable {
     private let fd: Int32
 

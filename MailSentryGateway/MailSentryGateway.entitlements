@@ -10,10 +10,6 @@
 	</array>
 	<key>com.apple.security.network.client</key>
 	<true/>
-	<!-- Loopback-only IMAP endpoint for the local safe mailbox; the listener
-	     binds 127.0.0.1 and requires the loopback interface. -->
-	<key>com.apple.security.network.server</key>
-	<true/>
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)com.akashsathish.mailsentry.shared</string>

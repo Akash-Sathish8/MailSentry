@@ -22,7 +22,7 @@ PASS = os.environ.get("MAILSENTRY_SOAK_SMTP_PASS", "")
 TO = os.environ.get("MAILSENTRY_SOAK_TO", USER)
 
 if not (HOST and USER and PASS):
-    print("set MAILSENTRY_SOAK_SMTP_HOST/USER/PASS first (see docs/soak-runbook.md)")
+    print("set MAILSENTRY_SOAK_SMTP_HOST/USER/PASS first (see docs/screenshot-playbook.md)")
     sys.exit(2)
 
 ZWSP = "​" * 6

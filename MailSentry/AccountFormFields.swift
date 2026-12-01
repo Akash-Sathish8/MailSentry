@@ -57,7 +57,7 @@ struct LabeledFormField: View {
 /// posix_spawn a child that needs its own sandbox container — libsecinit
 /// traps at exec (found live 2026-08-26; the G1 probe only covered
 /// unsandboxed parents). With launchd as the parent the helper gets its own
-/// container, same as the Claude Desktop and launchd paths, and the result
+/// container, same as the Claude Desktop path, and the result
 /// comes back through the app group with a token for correlation.
 enum HelperProcess {
     static var helperAppURL: URL {
@@ -88,21 +88,21 @@ enum HelperProcess {
             at: helperAppURL, configuration: configuration)
     }
 
-    /// Runs the helper check named by `arguments`, returns its result JSON as
-    /// a string dictionary; ["launch-error": …] when the helper could not be
+    /// Runs the helper's connection check, returns its result JSON as a string
+    /// dictionary; ["launch-error": …] when the helper could not be
     /// launched, nil when no result arrived within 30 seconds.
     ///
     /// LaunchServices strips a sandboxed caller's launch arguments, so the
     /// request travels as a file in the app group and the helper claims it at
     /// startup (with a stdin guard so MCP-client launches are never hijacked).
-    static func check(arguments: [String]) async -> [String: String]? {
+    static func check() async -> [String: String]? {
         guard let dir = AppGroup.gatewayDirectory else { return nil }
         let token = UUID().uuidString
         let resultURL = dir.appendingPathComponent("check-result.json")
         let requestURL = dir.appendingPathComponent("check-request.json")
         try? FileManager.default.removeItem(at: resultURL)
         let request: [String: Any] = [
-            "mode": arguments.contains("--check-local") ? "check-local" : "check",
+            "mode": "check",
             "token": token,
             "requestedAt": Date().timeIntervalSince1970,
         ]

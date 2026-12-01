@@ -90,26 +90,21 @@ public actor IMAPClient {
         guard !uids.isEmpty else { return [] }
         let set = uids.map(String.init).joined(separator: ",")
         // Delivered-To rides along for address attribution (it names the
-        // actual delivery address); X-MailSentry-Mirrored is the mirror's
-        // loop guard, checked before any body fetch.
+        // actual delivery address).
         let result = try await run(
             IMAPCommandEncoder.simple(
                 tag: nextTag(),
-                "UID FETCH \(set) (UID FLAGS RFC822.SIZE INTERNALDATE ENVELOPE BODY.PEEK[HEADER.FIELDS (DELIVERED-TO X-MAILSENTRY-MIRRORED)])"))
+                "UID FETCH \(set) (UID FLAGS RFC822.SIZE ENVELOPE BODY.PEEK[HEADER.FIELDS (DELIVERED-TO)])"))
         try requireOK(result, "FETCH")
         return result.fetchItems.compactMap { item in
             guard let uid = item.uid else { return nil }
             var deliveredTo: [String] = []
-            var hasMirrorHeader = false
             if let fields = item.headerFields {
                 deliveredTo = HeaderFieldsBlock.values(named: "Delivered-To", in: fields)
-                hasMirrorHeader = !HeaderFieldsBlock.values(
-                    named: "X-MailSentry-Mirrored", in: fields).isEmpty
             }
             return MessageSummary(
                 uid: uid, flags: item.flags ?? [], size: item.size, envelope: item.envelope,
-                internalDate: item.internalDate, deliveredTo: deliveredTo,
-                hasMirrorHeader: hasMirrorHeader)
+                deliveredTo: deliveredTo)
         }
     }
 
@@ -200,8 +195,6 @@ public actor IMAPClient {
                 state.exists = count
             case .status(_, .uidValidity(let value), _):
                 state.uidValidity = value
-            case .status(_, .uidNext(let value), _):
-                state.uidNext = value
             case .status(_, .some(.other(let inner)), _):
                 let parts = inner.split(separator: " ")
                 if parts.first?.uppercased() == "UIDVALIDITY", parts.count > 1 {
