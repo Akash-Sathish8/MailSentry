@@ -1,7 +1,7 @@
 import Foundation
-import GatepostCore
 
-/// The private-alias channel's one rule, enforced in the gateway read tools:
+/// The private-alias channel's one rule, enforced wherever mail is offered to agents
+/// (the Mail extension's store and the gateway's server read path):
 /// a message is agent-visible ONLY when positively
 /// attributed to the main address — the canonical main address appears in
 /// To, Cc, or Delivered-To. Everything else (alias-addressed, BCC'd,
@@ -79,15 +79,6 @@ public struct AddressAttribution: Sendable, Equatable {
     }
 
     // MARK: - Adapters
-
-    /// Summary path (list/search): envelope To/Cc plus the Delivered-To
-    /// values fetched alongside the envelope.
-    public func isAttributed(_ summary: MessageSummary) -> Bool {
-        isAttributed(
-            to: summary.envelope?.to.compactMap(\.email) ?? [],
-            cc: summary.envelope?.cc.compactMap(\.email) ?? [],
-            deliveredTo: summary.deliveredTo.flatMap(Self.addresses(inHeaderValue:)))
-    }
 
     /// Full-parse path (get_message), over raw message headers.
     public func isAttributed(headers: [MIMEPart.Header]) -> Bool {

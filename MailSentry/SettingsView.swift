@@ -38,7 +38,7 @@ private struct GeneralSettingsTab: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("History") {
-                Picker("Keep findings for", selection: retentionSelection) {
+                Picker("Keep findings and agent mail for", selection: retentionSelection) {
                     ForEach(SettingsModel.retentionChoices, id: \.days) { choice in
                         Text(choice.label).tag(choice.days ?? 0)
                     }
@@ -57,18 +57,19 @@ private struct GeneralSettingsTab: View {
         }
         .formStyle(.grouped)
         .confirmationDialog(
-            "Erase all stored findings?", isPresented: $confirmErase, titleVisibility: .visible
+            "Erase all stored history?", isPresented: $confirmErase, titleVisibility: .visible
         ) {
             Button("Erase All History", role: .destructive, action: erase)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently deletes every stored finding and its evidence. It cannot be undone.")
+            Text("This permanently deletes every stored finding and its evidence, and the cleaned copies of mail agents can read. It cannot be undone.")
         }
     }
 
     private func erase() {
         do {
             try FindingStore.appGroup()?.deleteAll()
+            try MessageStore.appGroup()?.deleteAll()
             eraseError = nil
         } catch {
             eraseError = "Could not erase history. Try again."

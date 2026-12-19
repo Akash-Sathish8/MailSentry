@@ -26,6 +26,12 @@ public enum AppGroup {
         containerURL?.appendingPathComponent("Gateway", isDirectory: true)
     }
 
+    /// Scrubbed copies of primary-address mail, written by the Mail extension
+    /// and read by the gateway (v2). Never raw messages.
+    public static var messagesDirectory: URL? {
+        containerURL?.appendingPathComponent("Messages", isDirectory: true)
+    }
+
     /// Pending agent actions awaiting user approval (v2).
     public static var actionsDirectory: URL? {
         containerURL?.appendingPathComponent("Actions", isDirectory: true)

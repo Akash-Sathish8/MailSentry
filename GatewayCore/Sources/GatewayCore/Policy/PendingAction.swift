@@ -70,6 +70,9 @@ public struct PendingAction: Codable, Sendable, Equatable, Identifiable {
     /// Set when the outbound scan denied the action (detector ids).
     public var denialReason: String?
     public var failureReason: String?
+    /// HMAC from the app over `approvalMessage` (D16). The executor refuses
+    /// an approved action without a valid one.
+    public var approvalSignature: String?
 
     public init(kind: Kind, createdAt: Date, expiresAt: Date) {
         self.id = UUID()

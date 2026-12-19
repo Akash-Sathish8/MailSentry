@@ -25,6 +25,9 @@ final class FindingsModel {
                 at: store.directory, withIntermediateDirectories: true)
             store.prune(retentionDays: Settings().retentionDays)
         }
+        // The agent store follows the same retention, enforced at launch as
+        // well as on every extension write.
+        MessageStore.appGroup()?.prune(retentionDays: Settings().retentionDays)
         reload()
         startWatching()
     }

@@ -139,6 +139,12 @@ private func enqueueDenied(
     return .json(.object(fields))
 }
 
+/// Server ids (`mailbox/validity:uid`) and store ids (`m-…`) are both
+/// accepted; the executor resolves a store id on the server at execution time.
+func isActionableMessageID(_ id: String) -> Bool {
+    GatewayMessageID.parse(id) != nil || MessageStore.isValidID(id)
+}
+
 struct MoveMessageTool: MCPTool {
     let context: GatewayToolContext
     let name = "move_message"
@@ -153,7 +159,7 @@ struct MoveMessageTool: MCPTool {
     ]
 
     func call(arguments: JSONValue) async -> ToolResult {
-        guard let id = arguments["id"]?.stringValue, GatewayMessageID.parse(id) != nil else {
+        guard let id = arguments["id"]?.stringValue, isActionableMessageID(id) else {
             return .error("invalid message id")
         }
         guard let mailbox = arguments["mailbox"]?.stringValue, !mailbox.isEmpty else {
@@ -176,7 +182,7 @@ struct MarkReadTool: MCPTool {
     ]
 
     func call(arguments: JSONValue) async -> ToolResult {
-        guard let id = arguments["id"]?.stringValue, GatewayMessageID.parse(id) != nil else {
+        guard let id = arguments["id"]?.stringValue, isActionableMessageID(id) else {
             return .error("invalid message id")
         }
         return await enqueue(.markRead(messageID: id), context: context, tool: name, argsSummary: "id=\(id)")
@@ -194,7 +200,7 @@ struct FlagMessageTool: MCPTool {
     ]
 
     func call(arguments: JSONValue) async -> ToolResult {
-        guard let id = arguments["id"]?.stringValue, GatewayMessageID.parse(id) != nil else {
+        guard let id = arguments["id"]?.stringValue, isActionableMessageID(id) else {
             return .error("invalid message id")
         }
         return await enqueue(.flag(messageID: id), context: context, tool: name, argsSummary: "id=\(id)")

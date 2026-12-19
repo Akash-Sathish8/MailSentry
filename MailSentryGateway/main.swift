@@ -17,6 +17,7 @@
 import Foundation
 import Security
 import GatepostCore
+import GatepostSemantic
 import GatewayCore
 
 func diag(_ message: String) {
@@ -26,49 +27,80 @@ func diag(_ message: String) {
 // MARK: - Gateway (default mode)
 
 func runGateway() async {
-    guard let credentials = CredentialStore.load() else {
-        diag("not configured — open MailSentry and set up the gateway account, then restart your MCP client")
-        exit(1)
-    }
-    let account = credentials.account
-    do {
-        let transport = TLSTransport(host: account.imapHost, port: account.imapPort)
-        try await transport.start()
-        let imap = IMAPClient(transport: transport)
-        try await imap.connect()
-        try await imap.login(username: account.emailAddress, password: credentials.password)
-        diag("IMAP session established for \(account.emailAddress) at \(account.imapHost)")
+    let settings = Settings()
+    let credentials = CredentialStore.load()
+    let readsFromServer = settings.gatewayReadsFromServer
 
-        let policy = ActionPolicy.fromSettings()
-        let identity = SendIdentity(address: account.emailAddress, displayName: account.displayName)
-        // The single fail-open surface for the private-alias channel: read
-        // tools filter only when this is supplied, and here it always is.
-        let attribution = AddressAttribution.fromSettings(
-            defaultMainAddress: account.emailAddress)
-        let context = GatewayToolContext(
-            client: imap,
-            store: FindingStore.appGroup(),
-            activity: ActivityLog.appGroup(),
-            queue: ApprovalQueue.appGroup(),
-            policy: policy,
-            identity: identity,
-            rateLimiter: AppGroup.gatewayDirectory.map(RateLimiter.init(directory:)),
-            attribution: attribution)
-
-        if let queue = context.queue {
-            let executor = makeActionExecutor(
-                queue: queue, policy: policy, identity: identity,
-                account: account, password: credentials.password,
-                rateLimiter: context.rateLimiter, activity: context.activity)
-            Task { await executor.run() }
+    // Reads: the extension's scrubbed store by default (no password, no
+    // network); the mail server only when the user chose that in Settings.
+    var imap: IMAPClient?
+    if readsFromServer {
+        guard let credentials else {
+            diag("server reads are on but no account is set up — open MailSentry, then restart your MCP client")
+            exit(1)
         }
-
-        await GatewayServer.run(transport: StdioTransport(), context: context)
-        await imap.logout()
-    } catch {
-        diag("gateway failed to start: \(error)")
-        exit(1)
+        let account = credentials.account
+        do {
+            let transport = TLSTransport(host: account.imapHost, port: account.imapPort)
+            try await transport.start()
+            let session = IMAPClient(transport: transport)
+            try await session.connect()
+            try await session.login(username: account.emailAddress, password: credentials.password)
+            diag("IMAP session established for \(account.emailAddress) at \(account.imapHost)")
+            imap = session
+        } catch {
+            diag("gateway failed to start: \(error)")
+            exit(1)
+        }
+    } else {
+        diag("serving mail from MailSentry's on-device store (no server session)")
     }
+
+    let messages = readsFromServer ? nil : MessageStore.appGroup()
+    if !readsFromServer, settings.agentMainAddress == nil {
+        diag("no main address set — agents will see no mail until you choose one in MailSentry")
+    }
+
+    // Actions need the account; without one the action tools are not offered.
+    let account = credentials?.account
+    let policy = ActionPolicy.fromSettings()
+    let identity = account.map {
+        SendIdentity(address: $0.emailAddress, displayName: $0.displayName)
+    }
+    // The single fail-open surface for the private-alias channel on the
+    // server path: read tools filter only when this is supplied, and here it
+    // always is. (The store path filtered when the extension stored mail.)
+    let attribution = (settings.agentMainAddress ?? account?.emailAddress)
+        .map { AddressAttribution(mainAddress: $0) }
+    let context = GatewayToolContext(
+        client: imap,
+        messages: messages,
+        classifier: OnDeviceInjectionClassifier.unavailableReason() == nil
+            ? OnDeviceInjectionClassifier() : nil,
+        // Plan §3: requesting tools only while the user has allowed agent
+        // actions in the app (signed unlock, time and count limited).
+        actionsAllowed: {
+            ActionUnlockStore.appGroup()?.active(
+                verifier: ActionSigningKey.load(), queue: ApprovalQueue.appGroup()) != nil
+        },
+        store: FindingStore.appGroup(),
+        activity: ActivityLog.appGroup(),
+        queue: credentials == nil ? nil : ApprovalQueue.appGroup(),
+        policy: policy,
+        identity: identity,
+        rateLimiter: AppGroup.gatewayDirectory.map(RateLimiter.init(directory:)),
+        attribution: attribution)
+
+    if let queue = context.queue, let credentials, let identity {
+        let executor = makeActionExecutor(
+            queue: queue, policy: policy, identity: identity,
+            account: credentials.account, password: credentials.password,
+            rateLimiter: context.rateLimiter, activity: context.activity)
+        Task { await executor.run() }
+    }
+
+    await GatewayServer.run(transport: StdioTransport(), context: context)
+    await imap?.logout()
 }
 
 // MARK: - Action executor (shared by the gateway session and the sweep)
@@ -93,6 +125,8 @@ func makeActionExecutor(
             return session
         },
         rateLimiter: rateLimiter, activity: activity,
+        messages: MessageStore.appGroup(),
+        approvalCheck: .signed(key: { ActionSigningKey.load() }),
         smtpSend: { bytes, from, to in
             let smtpTransport = TLSTransport(host: account.smtpHost, port: account.smtpPort)
             try await smtpTransport.start()

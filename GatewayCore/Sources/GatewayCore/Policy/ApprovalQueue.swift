@@ -74,14 +74,16 @@ public struct ApprovalQueue: Sendable {
 
     // MARK: - App-side transitions
 
-    public func approve(id: UUID, at date: Date = Date()) throws {
+    public func approve(id: UUID, at date: Date = Date(), signer: ActionSigner? = nil) throws {
         // A click on a stale window must not resurrect an already-expired
         // request — flip it to expired and tell the caller.
         if let action = load(id: id), action.status == .pending, action.expiresAt < date {
             try? transition(id: id, to: .expired, at: date, allowedFrom: [.pending])
             throw QueueError.expiredBeforeDecision
         }
-        try transition(id: id, to: .approved, at: date, allowedFrom: [.pending])
+        try transition(id: id, to: .approved, at: date, allowedFrom: [.pending]) { action in
+            action.approvalSignature = signer?.sign(action.approvalMessage)
+        }
     }
 
     public func deny(id: UUID, at date: Date = Date()) throws {

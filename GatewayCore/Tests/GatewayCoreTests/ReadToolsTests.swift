@@ -37,7 +37,7 @@ private func tempStore() throws -> FindingStore {
     @Test func getMessageSanitizesBodyAndRecordsFinding() async throws {
         let store = try tempStore()
         let (context, transport) = try makeContext("012-get-message.transcript", store: store)
-        try await context.client.connect()
+        try await context.imap().connect()
 
         let result = await GetMessageTool(context: context)
             .call(arguments: ["id": "INBOX/99:5"])
@@ -71,7 +71,7 @@ private func tempStore() throws -> FindingStore {
 
     @Test func getMessageRejectsStaleUIDValidity() async throws {
         let (context, transport) = try makeContext("013-get-message-stale.transcript")
-        try await context.client.connect()
+        try await context.imap().connect()
 
         let result = await GetMessageTool(context: context)
             .call(arguments: ["id": "INBOX/99:5"])

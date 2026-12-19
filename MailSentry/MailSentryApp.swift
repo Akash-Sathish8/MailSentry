@@ -1,3 +1,4 @@
+import GatewayCore
 import SwiftUI
 
 @main
@@ -21,7 +22,13 @@ struct MailSentryApp: App {
             .sheet(isPresented: $showOnboarding) {
                 OnboardingView(isPresented: $showOnboarding)
             }
-            .task { RetiredMirrorCleanup.run() }
+            .task {
+                RetiredMirrorCleanup.run()
+                MainAddressMigration.run()
+                // The gateway only reads the approval-signing key; create it
+                // before any gateway runs so signed approvals verify (D16).
+                _ = try? ActionSigningKey.loadOrCreate()
+            }
         }
         .commands {
             CommandGroup(replacing: .help) {

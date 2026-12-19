@@ -84,7 +84,7 @@ enum HelperProcess {
         configuration.activates = false
         configuration.addsToRecentItems = false
         configuration.createsNewApplicationInstance = true
-        try? await NSWorkspace.shared.openApplication(
+        _ = try? await NSWorkspace.shared.openApplication(
             at: helperAppURL, configuration: configuration)
     }
 

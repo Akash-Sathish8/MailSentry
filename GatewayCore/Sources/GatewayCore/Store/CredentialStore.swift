@@ -67,7 +67,7 @@ public enum CredentialStore {
 
     // MARK: - Shared keychain plumbing
 
-    private static func writeItem(service: String, data: Data) throws {
+    static func writeItem(service: String, data: Data) throws {
         deleteItem(service: service)
         let attributes: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -82,7 +82,7 @@ public enum CredentialStore {
         }
     }
 
-    private static func readItem(service: String) -> Data? {
+    static func readItem(service: String) -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

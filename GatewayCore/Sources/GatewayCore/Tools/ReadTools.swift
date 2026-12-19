@@ -4,7 +4,18 @@ import GatepostCore
 /// Shared dependencies for every gateway tool. The store is injectable so
 /// tests write to a temp directory instead of the app group.
 public struct GatewayToolContext: Sendable {
-    public var client: IMAPClient
+    /// Server read path (and nothing else). nil when reads come from the Mail
+    /// extension's store, which needs no credentials at all.
+    public var client: IMAPClient?
+    /// Extension-fed read path. When set, the read tools serve this store and
+    /// never touch the mail server.
+    public var messages: MessageStore?
+    /// Finishes semantic checks the Mail extension started but never completed
+    /// (it can be suspended right after giving Mail its decision).
+    public var classifier: (any InjectionClassifier)?
+    /// nil: action tools always shown (tests, legacy). Production passes the
+    /// signed-unlock check (plan §3).
+    public var actionsAllowed: (@Sendable () -> Bool)?
     public var store: FindingStore?
     public var activity: ActivityLog?
     public var queue: ApprovalQueue?
@@ -17,12 +28,18 @@ public struct GatewayToolContext: Sendable {
     public var attribution: AddressAttribution?
 
     public init(
-        client: IMAPClient, store: FindingStore? = nil, activity: ActivityLog? = nil,
+        client: IMAPClient? = nil, messages: MessageStore? = nil,
+        classifier: (any InjectionClassifier)? = nil,
+        actionsAllowed: (@Sendable () -> Bool)? = nil,
+        store: FindingStore? = nil, activity: ActivityLog? = nil,
         queue: ApprovalQueue? = nil, policy: ActionPolicy = ActionPolicy(),
         identity: SendIdentity? = nil, rateLimiter: RateLimiter? = nil,
         attribution: AddressAttribution? = nil
     ) {
         self.client = client
+        self.messages = messages
+        self.classifier = classifier
+        self.actionsAllowed = actionsAllowed
         self.store = store
         self.activity = activity
         self.queue = queue
@@ -38,6 +55,12 @@ public struct GatewayToolContext: Sendable {
     func visible(_ summaries: [MessageSummary]) -> [MessageSummary] {
         guard let attribution else { return summaries }
         return summaries.filter { attribution.isAttributed($0) }
+    }
+
+    /// The server session, for the IMAP read tools only.
+    func imap() throws -> IMAPClient {
+        guard let client else { throw GatewayUnavailable("no mail server session") }
+        return client
     }
 
     func log(tool: String, argsSummary: String, tier: String? = nil, outcome: String, startedAt: Date) async {
@@ -99,7 +122,7 @@ struct ListMailboxesTool: MCPTool {
     func call(arguments: JSONValue) async -> ToolResult {
         let started = Date()
         do {
-            let mailboxes = try await context.client.listMailboxes()
+            let mailboxes = try await context.imap().listMailboxes()
             await context.log(tool: name, argsSummary: "", outcome: "ok", startedAt: started)
             return .json(.object([
                 "mailboxes": .array(mailboxes.map {
@@ -131,10 +154,10 @@ struct ListMessagesTool: MCPTool {
         let mailbox = arguments["mailbox"]?.stringValue ?? "INBOX"
         let limit = min(max(arguments["limit"]?.intValue ?? 20, 1), 50)
         do {
-            let selected = try await context.client.examine(mailbox)
-            let uids = try await context.client.uidSearch("ALL").suffix(limit)
+            let selected = try await context.imap().examine(mailbox)
+            let uids = try await context.imap().uidSearch("ALL").suffix(limit)
             let summaries = context.visible(
-                try await context.client.fetchSummaries(uids: Array(uids)))
+                try await context.imap().fetchSummaries(uids: Array(uids)))
             await context.log(
                 tool: name, argsSummary: "mailbox=\(mailbox) limit=\(limit)", outcome: "ok",
                 startedAt: started)
@@ -176,10 +199,10 @@ struct SearchMessagesTool: MCPTool {
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
         do {
-            let selected = try await context.client.examine(mailbox)
-            let uids = try await context.client.uidSearch("TEXT \"\(escaped)\"").suffix(20)
+            let selected = try await context.imap().examine(mailbox)
+            let uids = try await context.imap().uidSearch("TEXT \"\(escaped)\"").suffix(20)
             let summaries = context.visible(
-                try await context.client.fetchSummaries(uids: Array(uids)))
+                try await context.imap().fetchSummaries(uids: Array(uids)))
             await context.log(
                 tool: name, argsSummary: "mailbox=\(mailbox)", outcome: "ok", startedAt: started)
             return .json(.object([
@@ -220,7 +243,7 @@ struct GetMessageTool: MCPTool {
             return .error("invalid message id; expected mailbox/uidvalidity:uid")
         }
         do {
-            let selected = try await context.client.examine(parsedID.mailbox)
+            let selected = try await context.imap().examine(parsedID.mailbox)
             // A zero validity means the server reported none at listing
             // time; if it reports one now the id cannot be trusted either —
             // hand-crafted `mailbox/0:uid` ids don't skip the check.
@@ -231,7 +254,7 @@ struct GetMessageTool: MCPTool {
                     "stale_id: mailbox UIDVALIDITY changed (\(parsedID.uidValidity) -> \(current)); re-run list_messages and use fresh ids")
             }
 
-            let raw = try await context.client.fetchBody(uid: parsedID.uid)
+            let raw = try await context.imap().fetchBody(uid: parsedID.uid)
             let (content, verdict, parsed) = MessageSanitizer().sanitize(raw: raw)
 
             // Private mail is indistinguishable from absent mail: the error
@@ -285,3 +308,8 @@ struct GetMessageTool: MCPTool {
     }
 }
 
+
+struct GatewayUnavailable: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
+}

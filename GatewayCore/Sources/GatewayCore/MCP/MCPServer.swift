@@ -18,7 +18,13 @@ public actor MCPServer {
     private let toolsByName: [String: any MCPTool]
     private var state: LifecycleState = .uninitialized
 
-    public init(name: String, version: String, tools: [any MCPTool]) {
+    private let watchInterval: Duration
+
+    public init(
+        name: String, version: String, tools: [any MCPTool],
+        watchInterval: Duration = .seconds(3)
+    ) {
+        self.watchInterval = watchInterval
         self.serverName = name
         self.serverVersion = version
         self.toolOrder = tools.map(\.name)
@@ -29,6 +35,25 @@ public actor MCPServer {
     /// Send failures are non-fatal: a vanished client surfaces as EOF on the
     /// next receive, which is the clean exit path.
     public func serve(transport: some StreamTransport) async {
+        let sender = SerialSender(transport: transport)
+        // Tools that come and go (agent actions, plan §3): tell the client
+        // when the listed set changes. Many clients ignore this, which is why
+        // a hidden tool also refuses calls.
+        let interval = watchInterval
+        let watcher: Task<Void, Never>? = hasDynamicTools ? Task { [weak self] in
+            var last = await self?.visibleNames() ?? []
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard let self, await self.isReady else { continue }
+                let now = await self.visibleNames()
+                if now != last {
+                    last = now
+                    await sender.send(LineFramer.frame(Self.listChangedNotification))
+                }
+            }
+        } : nil
+        defer { watcher?.cancel() }
+
         var framer = LineFramer()
         while true {
             let chunk: Data?
@@ -42,16 +67,29 @@ public actor MCPServer {
                 let response = JSONRPC.errorResponse(
                     id: .null, code: JSONRPC.ErrorCode.invalidRequest,
                     message: "line exceeds \(LineFramer.maxLineLength) bytes")
-                try? await transport.send(LineFramer.frame(response.encoded()))
+                await sender.send(LineFramer.frame(response.encoded()))
                 continue
             }
             for line in lines where !line.isEmpty {
                 if let response = await handle(line: line) {
-                    try? await transport.send(LineFramer.frame(response))
+                    await sender.send(LineFramer.frame(response))
                 }
             }
         }
         await transport.close()
+    }
+
+    static let listChangedNotification = Data(
+        #"{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"#.utf8)
+
+    private var hasDynamicTools: Bool {
+        toolsByName.values.contains { $0 is GatedTool }
+    }
+
+    var isReady: Bool { state == .ready }
+
+    func visibleNames() -> [String] {
+        toolOrder.filter { toolsByName[$0]?.isAvailable == true }
     }
 
     /// Processes one JSON-RPC line and returns the encoded response, or nil
@@ -119,7 +157,9 @@ public actor MCPServer {
             let requested = params["protocolVersion"]?.stringValue ?? "2025-06-18"
             return .result(.object([
                 "protocolVersion": .string(requested),
-                "capabilities": .object(["tools": .object([:])]),
+                "capabilities": .object([
+                    "tools": .object(hasDynamicTools ? ["listChanged": .bool(true)] : [:])
+                ]),
                 "serverInfo": .object([
                     "name": .string(serverName),
                     "version": .string(serverVersion),
@@ -132,7 +172,7 @@ public actor MCPServer {
         case "tools/list":
             guard state == .ready else { return notInitialized }
             return .result(.object([
-                "tools": .array(toolOrder.compactMap { toolsByName[$0]?.descriptor })
+                "tools": .array(visibleNames().compactMap { toolsByName[$0]?.descriptor })
             ]))
 
         case "tools/call":
@@ -156,5 +196,58 @@ public actor MCPServer {
 
     private var notInitialized: Outcome {
         .error(code: JSONRPC.ErrorCode.notInitialized, message: "server not initialized")
+    }
+}
+
+/// One write at a time: responses and change notifications come from
+/// different tasks, and a frame must never interleave with another.
+actor SerialSender {
+    private let transport: any StreamTransport
+    private var tail: Task<Void, Never>?
+
+    init(transport: any StreamTransport) { self.transport = transport }
+
+    func send(_ data: Data) async {
+        let previous = tail
+        let transport = self.transport
+        let task = Task {
+            await previous?.value
+            try? await transport.send(data)
+        }
+        tail = task
+        await task.value
+    }
+}
+
+/// A tool shown and callable only while `gate` says so. A call while it is
+/// hidden is refused with a message the agent can relay, and logged.
+public struct GatedTool: MCPTool {
+    public let base: any MCPTool
+    public let gate: @Sendable () -> Bool
+    public let refusal: String
+    public let activity: ActivityLog?
+
+    public init(
+        _ base: any MCPTool, refusal: String, activity: ActivityLog?,
+        gate: @escaping @Sendable () -> Bool
+    ) {
+        self.base = base
+        self.gate = gate
+        self.refusal = refusal
+        self.activity = activity
+    }
+
+    public var name: String { base.name }
+    public var description: String { base.description }
+    public var inputSchema: JSONValue { base.inputSchema }
+    public var isAvailable: Bool { gate() }
+
+    public func call(arguments: JSONValue) async -> ToolResult {
+        guard gate() else {
+            await activity?.append(ActivityEntry(
+                tool: name, argsSummary: "", durationMs: 0, outcome: "refused: agent actions off"))
+            return .error(refusal)
+        }
+        return await base.call(arguments: arguments)
     }
 }

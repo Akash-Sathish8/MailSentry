@@ -83,6 +83,19 @@ public struct Settings: Sendable {
         defaults.set(perHour, forKey: Self.gatewaySendPerHourKey)
     }
 
+    public static let gatewayReadsFromServerKey = "gateway.readsFromServer"
+
+    /// v2 default (false): agents read the Mail extension's scrubbed store,
+    /// which needs no password. true: the pre-v2 path, reading the mail
+    /// server over IMAP with the gateway account (also sees older mail).
+    public var gatewayReadsFromServer: Bool {
+        defaults.bool(forKey: Self.gatewayReadsFromServerKey)
+    }
+
+    public func setGatewayReadsFromServer(_ value: Bool) {
+        defaults.set(value, forKey: Self.gatewayReadsFromServerKey)
+    }
+
     // MARK: - Agent visibility (private-alias channel)
 
     /// Stored key predates the rename; changing it would silently drop a saved

@@ -16,6 +16,7 @@
 		E985C6DEFA4FDFE6DA9D90BA /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 819EF94CD640519B67A0D8BC /* main.swift */; };
 		F1E9DA247DA811E3978DC50F /* MailExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA12F18809FEB10D1E8E8D6 /* MailExtension.swift */; };
 		F92E7962F8D833961FDD4115 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0441121A73F52DB0D67B3EB9 /* Cocoa.framework */; };
+		A1B2C3D4E5F60718293A4B5F /* GatepostSemantic in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F60718293A4B5D /* GatepostSemantic */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -108,6 +109,7 @@
 			files = (
 				22CE8608CB34076FB2C35542 /* MailKit.framework in Frameworks */,
 				D1C32A1E6AC5CDAEF70CE1AC /* GatepostCore in Frameworks */,
+				A1B2C3D4E5F60718293A4B5F /* GatepostSemantic in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -193,6 +195,7 @@
 			name = MailSentryGateway;
 			packageProductDependencies = (
 				F15C6FEA76C4D874ED2A7F50 /* GatewayCore */,
+				A1B2C3D4E5F60718293A4B5E /* GatepostSemantic */,
 			);
 			productName = MailSentryGateway;
 			productReference = C142CA9640A121C1728D855F /* MailSentryGateway.app */;
@@ -213,6 +216,7 @@
 			name = MailSentryExtension;
 			packageProductDependencies = (
 				593517D5A80D8FFC22F3D687 /* GatepostCore */,
+				A1B2C3D4E5F60718293A4B5D /* GatepostSemantic */,
 			);
 			productName = MailSentryExtension;
 			productReference = 5F2BBFB19B06C270B23BB24D /* MailSentryExtension.appex */;
@@ -273,6 +277,7 @@
 			packageReferences = (
 				147DE12E9154CED76238E77A /* XCLocalSwiftPackageReference "GatepostCore" */,
 				4D81D019695BF61F8250BA7A /* XCLocalSwiftPackageReference "GatewayCore" */,
+				A1B2C3D4E5F60718293A4B5C /* XCLocalSwiftPackageReference "GatepostSemantic" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 498F6B52303A4D630051C863 /* Products */;
@@ -709,6 +714,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = GatewayCore;
 		};
+		A1B2C3D4E5F60718293A4B5C /* XCLocalSwiftPackageReference "GatepostSemantic" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = GatepostSemantic;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -727,6 +736,14 @@
 		F15C6FEA76C4D874ED2A7F50 /* GatewayCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GatewayCore;
+		};
+		A1B2C3D4E5F60718293A4B5D /* GatepostSemantic */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GatepostSemantic;
+		};
+		A1B2C3D4E5F60718293A4B5E /* GatepostSemantic */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GatepostSemantic;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

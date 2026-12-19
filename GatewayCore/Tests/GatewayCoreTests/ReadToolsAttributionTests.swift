@@ -30,7 +30,7 @@ import GatepostCore
 
     @Test func listMessagesReturnsOnlyAttributedMail() async throws {
         let (context, transport) = try makeContext("022-list-attribution.transcript")
-        try await context.client.connect()
+        try await context.imap().connect()
 
         let result = await ListMessagesTool(context: context)
             .call(arguments: ["mailbox": "INBOX", "limit": 4])
@@ -54,10 +54,10 @@ import GatepostCore
 
     @Test func summariesCarryDeliveredToAndCc() async throws {
         let (context, transport) = try makeContext("022-list-attribution.transcript")
-        try await context.client.connect()
-        _ = try await context.client.examine("INBOX")
-        _ = try await context.client.uidSearch("ALL")
-        let summaries = try await context.client.fetchSummaries(uids: [201, 202, 203, 204])
+        try await context.imap().connect()
+        _ = try await context.imap().examine("INBOX")
+        _ = try await context.imap().uidSearch("ALL")
+        let summaries = try await context.imap().fetchSummaries(uids: [201, 202, 203, 204])
 
         let deliveredToOnly = summaries.first { $0.uid == 203 }
         #expect(deliveredToOnly?.deliveredTo == ["akash@example.com"])
@@ -72,12 +72,12 @@ import GatepostCore
         let store = try tempStore()
         let (privateContext, privateTransport) = try makeContext(
             "023-get-message-private.transcript", store: store)
-        try await privateContext.client.connect()
+        try await privateContext.imap().connect()
         let privateResult = await GetMessageTool(context: privateContext)
             .call(arguments: ["id": "INBOX/99:6"])
 
         let (absentContext, absentTransport) = try makeContext("024-get-message-absent.transcript")
-        try await absentContext.client.connect()
+        try await absentContext.imap().connect()
         let absentResult = await GetMessageTool(context: absentContext)
             .call(arguments: ["id": "INBOX/99:6"])
 

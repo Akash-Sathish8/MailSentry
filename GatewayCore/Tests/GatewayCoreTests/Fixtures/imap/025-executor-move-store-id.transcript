@@ -1,0 +1,26 @@
+# Executor path for an approved move of a store id (m-…): find the message by
+# Message-ID in INBOX, confirm exactly one match whose scrubbed content hash
+# equals the stored copy's, then SELECT and UID MOVE.
+S: * OK [CAPABILITY IMAP4rev1 MOVE] test server ready
+C: a1 EXAMINE "INBOX"
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a1 OK [READ-ONLY] EXAMINE completed
+C: a2 UID SEARCH HEADER Message-ID "<001-zero-width-basic@example.com>"
+S: * SEARCH 5
+S: a2 OK SEARCH completed
+C: a3 UID FETCH 5 (UID RFC822.SIZE)
+S: * 1 FETCH (UID 5 RFC822.SIZE 512)
+S: a3 OK FETCH completed
+C: a4 UID FETCH 5 (BODY.PEEK[])
+S: * 1 FETCH (UID 5 BODY[] {SIZE}
+S<eml 001-zero-width-basic.eml
+S: )
+S: a4 OK FETCH completed
+C: a5 SELECT "INBOX"
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a5 OK SELECT completed
+C: a6 UID MOVE 5 "Archive"
+S: a6 OK MOVE completed
+C: a7 LOGOUT
+S: * BYE closing
+S: a7 OK LOGOUT completed

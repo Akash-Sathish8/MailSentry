@@ -9,6 +9,13 @@ public protocol MCPTool: Sendable {
     /// JSON Schema for the arguments object.
     var inputSchema: JSONValue { get }
     func call(arguments: JSONValue) async -> ToolResult
+    /// Listed in `tools/list` right now. Re-read on every list and by the
+    /// server's change watcher.
+    var isAvailable: Bool { get }
+}
+
+extension MCPTool {
+    public var isAvailable: Bool { true }
 }
 
 public struct ToolResult: Sendable, Equatable {

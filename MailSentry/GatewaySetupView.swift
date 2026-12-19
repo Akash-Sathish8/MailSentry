@@ -26,12 +26,34 @@ struct GatewaySetupView: View {
     @State private var statusMessage: String?
     @State private var checking = false
     @State private var mainAddress = ""
+    @State private var readsFromServer = false
     private let settings = Settings()
 
     var body: some View {
         Form {
-            Section("Mail account") {
-                Text("Enter the account AI agents will reach through the gateway. Use an app-specific password from your provider, never your main password.")
+            Section("What agents can see") {
+                LabeledFormField(
+                    label: "Your main address",
+                    placeholder: email.isEmpty ? "you@example.com" : email,
+                    text: $mainAddress)
+                    .onChange(of: mainAddress) { _, newValue in
+                        settings.setAgentMainAddress(newValue)
+                    }
+                Text("Agents read cleaned copies of new messages to this address that Apple Mail processes after MailSentry is turned on. Mail to any other address, including aliases like you+banking@example.com, stays private. No password is needed to read.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Read from the mail server instead", isOn: $readsFromServer)
+                    .onChange(of: readsFromServer) { _, newValue in
+                        settings.setGatewayReadsFromServer(newValue)
+                    }
+                Text(readsFromServer
+                     ? "Agents read your mail server through the account below, including older mail. Hidden content is still removed before agents see it."
+                     : "Turn this on only if agents need mail from before MailSentry was set up. It uses the account below.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("Changes apply the next time your AI client starts the gateway.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Mail account (for actions)") {
+                Text("Needed only if agents may send, move, or flag mail (each action still needs your approval), or to read from the server. Use an app-specific password from your provider, never your main password.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 LabeledFormField(label: "Email address", placeholder: "you@example.com", text: $email)
@@ -90,17 +112,6 @@ struct GatewaySetupView: View {
             Section("Connect your AI client") {
                 AgentConnectHub(helperPath: helperPath)
             }
-            Section("What agents can see") {
-                LabeledFormField(
-                    label: "Main address (defaults to your account address)",
-                    placeholder: email.isEmpty ? "you@example.com" : email,
-                    text: $mainAddress)
-                    .onChange(of: mainAddress) { _, newValue in
-                        settings.setAgentMainAddress(newValue)
-                    }
-                Text("Only mail addressed to your main address is visible to agents. Mail to any other address, including aliases like you+banking@example.com, stays private. Changes apply the next time your AI client starts the gateway.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             Section("Agent action policy") {
                 Text("Every action an agent requests (sending, moving, marking, flagging) requires your approval in the Approvals tab. Sending always requires approval; that is not configurable.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -151,6 +162,7 @@ struct GatewaySetupView: View {
 
     private func loadExisting() {
         mainAddress = settings.agentMainAddress ?? ""
+        readsFromServer = settings.gatewayReadsFromServer
         guard let (account, _) = CredentialStore.load() else { return }
         email = account.emailAddress
         displayName = account.displayName ?? ""
@@ -173,6 +185,12 @@ struct GatewaySetupView: View {
         do {
             try CredentialStore.save(account: account, password: password)
             configured = true
+            // The extension cannot read the keychain, so the store path needs
+            // the main address written down; default it to the account.
+            if mainAddress.trimmingCharacters(in: .whitespaces).isEmpty {
+                mainAddress = email
+                settings.setAgentMainAddress(email)
+            }
             statusMessage = "Saved to your keychain. Testing the connection…"
             // Verify immediately: a bad app password should say so here, not
             // wait for the user to discover the Test Connection button.

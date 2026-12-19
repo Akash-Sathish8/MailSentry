@@ -1,4 +1,5 @@
 import SwiftUI
+import GatepostCore
 import GatewayCore
 
 /// Pending agent actions with full detail — every recipient, the subject, and
@@ -49,6 +50,9 @@ struct ApprovalsView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .top) {
+            AgentActionsSwitch(model: model)
+        }
         .navigationTitle("Approvals")
         .toolbar {
             Button {
@@ -57,6 +61,42 @@ struct ApprovalsView: View {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
         }
+    }
+}
+
+/// The only way agents get send/move/flag tools: a switch here, outside any
+/// agent's reach, that turns itself off (plan §3).
+private struct AgentActionsSwitch: View {
+    let model: ApprovalsModel
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            let unlock = model.unlock
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Toggle("Allow agent actions", isOn: Binding(
+                    get: { unlock != nil },
+                    set: { $0 ? model.allowActions() : model.stopActions() }))
+                    .toggleStyle(.switch)
+                    .fixedSize()
+                Text(caption(unlock, now: context.date))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(.bar)
+            .onChange(of: context.date) { model.refreshUnlock() }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func caption(_ unlock: ActionUnlock?, now: Date) -> String {
+        guard let unlock else {
+            return "Off. Agents can read cleaned mail but cannot ask to send, move or flag."
+        }
+        let minutes = max(1, Int(unlock.expiresAt.timeIntervalSince(now) / 60 + 0.5))
+        return "On for \(minutes) more min, up to \(unlock.maxActions) requests. Each one still needs your approval."
     }
 }
 
@@ -163,17 +203,51 @@ private struct ActionSummary: View {
             Label("Send email to \(payload.to.joined(separator: ", "))", systemImage: "paperplane")
                 .font(.headline)
         case .move(let id, let mailbox):
-            Label("Move message to “\(mailbox)”", systemImage: "folder")
-                .font(.headline)
-                .help(id)
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Move message to “\(mailbox)”", systemImage: "folder")
+                    .font(.headline)
+                TargetMessageLine(id: id)
+            }
         case .markRead(let id):
-            Label("Mark message as read", systemImage: "envelope.open")
-                .font(.headline)
-                .help(id)
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Mark message as read", systemImage: "envelope.open")
+                    .font(.headline)
+                TargetMessageLine(id: id)
+            }
         case .flag(let id):
-            Label("Flag message", systemImage: "flag")
-                .font(.headline)
-                .help(id)
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Flag message", systemImage: "flag")
+                    .font(.headline)
+                TargetMessageLine(id: id)
+            }
         }
+    }
+}
+
+/// Which message a move/flag/mark-read is about, so "Flag message" is never
+/// approved blind (red-team finding). Store ids resolve to MailSentry's
+/// cleaned copy; server ids are shown as they are.
+private struct TargetMessageLine: View {
+    let id: String
+
+    var body: some View {
+        Text(description)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+            .help(id)
+    }
+
+    private var description: String {
+        guard let message = MessageStore.appGroup()?.load(id: id) else {
+            return "Message \(id)"
+        }
+        var parts: [String] = []
+        if let from = message.from { parts.append("From \(from)") }
+        parts.append("“\(message.subject ?? "(no subject)")”")
+        if let date = message.receivedAt {
+            parts.append(date.formatted(date: .abbreviated, time: .shortened))
+        }
+        return parts.joined(separator: " · ")
     }
 }

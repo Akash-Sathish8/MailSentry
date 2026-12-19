@@ -14,6 +14,9 @@ final class ApprovalsModel {
     let queueAvailable: Bool
 
     private let queue: ApprovalQueue?
+    private let unlocks = ActionUnlockStore.appGroup()
+    /// The current "Allow agent actions" window, signed and unexpired.
+    private(set) var unlock: ActionUnlock?
     private var watcher: DispatchSourceFileSystemObject?
     private var knownPendingIDs = Set<UUID>()
 
@@ -26,7 +29,9 @@ final class ApprovalsModel {
 
     func approve(_ action: PendingAction) {
         do {
-            try queue?.approve(id: action.id)
+            // Signed with the keychain key so the gateway can tell this
+            // decision from a file written into the app group (D16).
+            try queue?.approve(id: action.id, signer: try ActionSigningKey.loadOrCreate())
             errorMessage = nil
             // Execute the decision even when no MCP session is alive: fire a
             // one-shot executor sweep in the helper. The outcome lands in the
@@ -40,6 +45,31 @@ final class ApprovalsModel {
         reload(notify: false)
     }
 
+    /// Lets connected agents request actions for a while (plan §3). Each
+    /// request still waits for approval here.
+    func allowActions(minutes: Int = ActionUnlock.defaultMinutes) {
+        do {
+            try unlocks?.grant(signer: try ActionSigningKey.loadOrCreate(), minutes: minutes)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not turn on agent actions: \(error.localizedDescription)"
+        }
+        refreshUnlock()
+    }
+
+    func stopActions() {
+        unlocks?.revoke()
+        refreshUnlock()
+    }
+
+    func refreshUnlock() {
+        unlock = unlocks?.active(verifier: ActionSigningKey.load(), queue: queue)
+        if unlock == nil, unlocks?.load() != nil {
+            // Expired or used up: remove it so the file never outlives its use.
+            unlocks?.revoke()
+        }
+    }
+
     func deny(_ action: PendingAction) {
         do {
             try queue?.deny(id: action.id)
@@ -51,6 +81,7 @@ final class ApprovalsModel {
     }
 
     func reload(notify: Bool = true) {
+        refreshUnlock()
         guard let queue else { return }
         _ = queue.expireStale()
         queue.prune()

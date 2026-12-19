@@ -1,0 +1,9 @@
+# A store id whose Message-ID matches two server messages (a sender reused
+# it). The executor must refuse rather than guess, and never mutate.
+S: * OK [CAPABILITY IMAP4rev1 MOVE] test server ready
+C: a1 EXAMINE "INBOX"
+S: * OK [UIDVALIDITY 99] UIDs valid
+S: a1 OK [READ-ONLY] EXAMINE completed
+C: a2 UID SEARCH HEADER Message-ID "<001-zero-width-basic@example.com>"
+S: * SEARCH 5 9
+S: a2 OK SEARCH completed
