@@ -3,7 +3,7 @@
 Branch `v2-no-mirror`, cut from `remove-mirror` (344bc62). Living document; updated as
 findings land. Findings: `docs/v2-findings.md`. Decisions: `docs/decisions.md`.
 
-## Status (2026-12-19, evening)
+## Status (2026-12-19, night)
 
 - Akash approved: upgrade to macOS 27 + Xcode 27, retain scrubbed bodies (D14),
   no mirror flag (D2), and to drive the rest autonomously.
@@ -41,10 +41,16 @@ findings land. Findings: `docs/v2-findings.md`. Decisions: `docs/decisions.md`.
   until a signed unlock (15 min / 10 requests), `tools/list_changed`; signed
   approvals enforced by the executor; approval cards name the target message
   (D28). Unit-tested; the keychain path needs a signed build + live session.
-- Next: an independent attack set (fresh held-out for macOS 27); live check of
-  §1–§3 on a signed build (needs Akash ~20 min); macOS 27 upgrade → Evals B, C.
-- Waiting on Akash: macOS 27.3 install (postponed — he can't restart today), then
-  Xcode 27; D18 (PCC entitlement); live Mail probe session.
+- Done (macOS 27.3, after the upgrade): post-upgrade check passes on Xcode 26.6
+  (contextSize 8192). The 27 model broke v5 (schema-line quoting, 45 s runaways);
+  v7 frozen for 27, v5 kept for 26, answers capped (D29). Independent held-out set
+  (InjecAgent + AgentDojo attacks, blind-agent benigns) run once: recall 0.55
+  overall / 0.76 without bare addressee-less instructions, FPR 0.185
+  (iterations.md, v2-results.md).
+- Next: live check of §1–§3 on a signed build (needs Akash ~20 min); Xcode 27 →
+  Evaluations wrappers → Evals B, C.
+- Waiting on Akash: Xcode 27 install (needs his Apple ID; ~44 GB free, so it fits
+  next to 26.6); D18 (PCC entitlement); live Mail probe session.
 
 ## Original checkpoint-1 questions (answered)
 

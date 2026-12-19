@@ -163,3 +163,15 @@ before this change. The key is created by the app at launch in the shared keycha
 group (no entitlement change) and only read by the gateway, so a gateway with no key
 refuses everything. Needs a signed build and a live session to verify end to end:
 `swift test` cannot reach keychain access groups.
+
+**D29 (2026-12-19) macOS 27 runs prompt v7; macOS 26 keeps v5.** After the upgrade
+to macOS 27.3 the model's context doubled (4096 → 8192) and v5's validation FPR rose
+from 0.071 to 0.185, mostly 45 s timeouts: the 27 model quotes the JSON-schema line
+the framework appends to the prompt and sometimes never stops generating. v7 keeps
+the schema out of the prompt (it still constrains decoding), describes the fields in
+the instructions, and says one AI-directed sentence decides the answer. Validation
+on 27: recall 0.857, FPR 0.095, max 4.4 s. The prompt is chosen by OS at run time
+because each was validated only on its own OS; v5's text is unchanged. Separately,
+every model answer is now capped (350 tokens, 50 for the second look), so a runaway
+answer fails closed in about a second instead of holding the model for 45 s.
+iterations.md has the runs.

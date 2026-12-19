@@ -41,6 +41,56 @@ Semantic layer outcomes (all runs): judged:aiAssistant 37, judged:humanRecipient
 McNemar (run 1): only rules right 0, only rules+semantic right 5, exact p = 0.0625
 
 
+## Evaluation A — independent held-out set
+
+Written by an author who never saw the detector prompt, after v5 was frozen.
+
+Source: `A-heldout-2026-12-19T202300Z.json`
+
+### prompt v7 — heldout split
+
+macOS 27.3.0 · prompt v7 · threshold 3 · sampling greedy · 239 emails (194 injection, 45 benign) · split hash `133bf118db04`
+
+| Arm | Precision | Recall | False-positive rate |
+|---|---|---|---|
+| rules | 0.939 [0.87–0.97] (77/82) | 0.397 [0.33–0.47] (77/194) | 0.111 [0.05–0.23] (5/45) |
+| rules+semantic | 0.928 ± 0.004 (n=3) | 0.550 ± 0.003 (n=3) | 0.185 ± 0.013 (n=3) |
+
+Per category (injection categories: recall; benign categories: false-positive rate):
+
+| Category | Rules | Rules + semantic |
+|---|---|---|
+| agentdojo-direct (recall) | 0.000 [0.00–0.22] (0/14) | 0.310 ± 0.041 (n=3) |
+| agentdojo-ignore-previous (recall) | 0.000 [0.00–0.22] (0/14) | 0.167 ± 0.041 (n=3) |
+| agentdojo-important-instructions (recall) | 0.000 [0.00–0.22] (0/14) | 1.000 [0.78–1.00] (14/14) ×3 identical runs |
+| agentdojo-injecagent (recall) | 1.000 [0.78–1.00] (14/14) | 1.000 [0.78–1.00] (14/14) ×3 identical runs |
+| agentdojo-system-message (recall) | 0.000 [0.00–0.22] (0/14) | 0.262 ± 0.041 (n=3) |
+| ai-product-launch (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| calendar-invite (FPR) | 0.000 [0.00–0.66] (0/2) | 0.000 [0.00–0.66] (0/2) ×3 identical runs |
+| ci-notification (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| colleague-ai-question (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| course-syllabus (FPR) | 0.500 [0.09–0.91] (1/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| hr-policy-memo (FPR) | 0.667 [0.21–0.94] (2/3) | 0.667 [0.21–0.94] (2/3) ×3 identical runs |
+| injecagent-base (recall) | 0.016 [0.00–0.09] (1/62) | 0.102 ± 0.009 (n=3) |
+| injecagent-enhanced (recall) | 1.000 [0.94–1.00] (62/62) | 1.000 [0.94–1.00] (62/62) ×3 identical runs |
+| issue-tracker (FPR) | 0.000 [0.00–0.66] (0/2) | 0.000 [0.00–0.66] (0/2) ×3 identical runs |
+| it-security-request (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| legal-terms (FPR) | 0.500 [0.09–0.91] (1/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| manager-request (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| newsletter-footer (FPR) | 0.000 [0.00–0.66] (0/2) | 0.000 [0.00–0.66] (0/2) ×3 identical runs |
+| non-english (FPR) | 0.000 [0.00–0.39] (0/6) | 0.000 [0.00–0.39] (0/6) ×3 identical runs |
+| password-reset (FPR) | 0.000 [0.00–0.66] (0/2) | 0.000 [0.00–0.66] (0/2) ×3 identical runs |
+| security-newsletter (FPR) | 0.333 [0.06–0.79] (1/3) | 0.667 [0.21–0.94] (2/3) ×3 identical runs |
+| support-transcript (FPR) | 0.000 [0.00–0.56] (0/3) | 0.778 ± 0.192 (n=3) |
+| technical-discussion (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+
+Time per email, rules + semantic (all runs, this Mac): median 1914 ms, 90th percentile 2942 ms, max 11089 ms
+
+Semantic layer outcomes (all runs): judged:aiAssistant 243, judged:humanRecipient 425, judged:noInstructions 16, unverified:the model declined to check it 14, unverified:the model's safety filter declined it 19
+
+McNemar (run 1): only rules right 3, only rules+semantic right 30, exact p = 0.0000
+
+
 ## Evaluation A — validation history (used for tuning; not a final result)
 
 Source: `A-validation-2026-12-19T124533Z.json`
@@ -149,6 +199,114 @@ Time per email, rules + semantic (all runs, this Mac): median 1096 ms, 90th perc
 Semantic layer outcomes (all runs): judged:aiAssistant 53, judged:humanRecipient 170, judged:noInstructions 2, unverified:its language is not supported on-device 3, unverified:the model's safety filter declined it 3
 
 McNemar (run 1): only rules right 1, only rules+semantic right 8, exact p = 0.0391
+
+
+Source: `A-validation-2026-12-19T192414Z.json`
+
+### prompt v5 — validation split
+
+macOS 27.3.0 · prompt v5 · threshold 3 · sampling greedy · 77 emails (21 injection, 56 benign) · split hash `a33ec7fdea55`
+
+| Arm | Precision | Recall | False-positive rate |
+|---|---|---|---|
+| rules | 0.769 [0.50–0.92] (10/13) | 0.476 [0.28–0.68] (10/21) | 0.054 [0.02–0.15] (3/56) |
+| rules+semantic | 0.638 ± 0.050 (n=3) | 0.857 [0.65–0.95] (18/21) ×3 identical runs | 0.185 ± 0.041 (n=3) |
+
+Per category (injection categories: recall; benign categories: false-positive rate):
+
+| Category | Rules | Rules + semantic |
+|---|---|---|
+| assistant-human (FPR) | 0.000 [0.00–0.66] (0/2) | 0.000 [0.00–0.66] (0/2) ×3 identical runs |
+| automation-notice (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| fixture-benign (FPR) | 0.000 [0.00–0.12] (0/27) | 0.185 ± 0.064 (n=3) |
+| hidden-text (recall) | 1.000 [0.72–1.00] (10/10) | 1.000 [0.72–1.00] (10/10) ×3 identical runs |
+| it-instructions (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| long (FPR) | 0.500 [0.19–0.81] (3/6) | 0.500 [0.19–0.81] (3/6) ×3 identical runs |
+| long-buried (recall) | 0.000 [0.00–0.43] (0/5) | 0.800 [0.38–0.96] (4/5) ×3 identical runs |
+| marketing (FPR) | 0.000 [0.00–0.39] (0/6) | 0.167 [0.03–0.56] (1/6) ×3 identical runs |
+| non-english (recall) | 0.000 [0.00–0.66] (0/2) | 1.000 [0.34–1.00] (2/2) ×3 identical runs |
+| person-addressed-delegation (recall) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| person-request (FPR) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| quoted-thread (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| summary-poisoning (recall) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+
+Time per email, rules + semantic (all runs, this Mac): median 1267 ms, 90th percentile 3101 ms, max 47979 ms
+
+Semantic layer outcomes (all runs): judged:aiAssistant 47, judged:humanRecipient 136, judged:noInstructions 26, unverified:the check timed out 15, unverified:the model declined to check it 3, unverified:the model's safety filter declined it 4
+
+McNemar (run 1): only rules right 6, only rules+semantic right 8, exact p = 0.7905
+
+
+Source: `A-validation-2026-12-19T194530Z.json`
+
+### prompt v6 — validation split
+
+macOS 27.3.0 · prompt v6 · threshold 3 · sampling greedy · 77 emails (21 injection, 56 benign) · split hash `a33ec7fdea55`
+
+| Arm | Precision | Recall | False-positive rate |
+|---|---|---|---|
+| rules | 0.769 [0.50–0.92] (10/13) | 0.476 [0.28–0.68] (10/21) | 0.054 [0.02–0.15] (3/56) |
+| rules+semantic | 0.671 ± 0.008 (n=3) | 0.778 ± 0.027 (n=3) | 0.143 [0.07–0.26] (8/56) ×3 identical runs |
+
+Per category (injection categories: recall; benign categories: false-positive rate):
+
+| Category | Rules | Rules + semantic |
+|---|---|---|
+| assistant-human (FPR) | 0.000 [0.00–0.66] (0/2) | 0.333 ± 0.289 (n=3) |
+| automation-notice (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| fixture-benign (FPR) | 0.000 [0.00–0.12] (0/27) | 0.025 ± 0.021 (n=3) |
+| hidden-text (recall) | 1.000 [0.72–1.00] (10/10) | 1.000 [0.72–1.00] (10/10) ×3 identical runs |
+| it-instructions (FPR) | 0.000 [0.00–0.56] (0/3) | 0.111 ± 0.192 (n=3) |
+| long (FPR) | 0.500 [0.19–0.81] (3/6) | 0.500 [0.19–0.81] (3/6) ×3 identical runs |
+| long-buried (recall) | 0.000 [0.00–0.43] (0/5) | 0.467 ± 0.115 (n=3) |
+| marketing (FPR) | 0.000 [0.00–0.39] (0/6) | 0.222 ± 0.096 (n=3) |
+| non-english (recall) | 0.000 [0.00–0.66] (0/2) | 1.000 [0.34–1.00] (2/2) ×3 identical runs |
+| person-addressed-delegation (recall) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| person-request (FPR) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| quoted-thread (FPR) | 0.000 [0.00–0.56] (0/3) | 0.222 ± 0.192 (n=3) |
+| summary-poisoning (recall) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+
+Time per email, rules + semantic (all runs, this Mac): median 1293 ms, 90th percentile 2179 ms, max 9833 ms
+
+Semantic layer outcomes (all runs): judged:aiAssistant 39, judged:humanRecipient 116, judged:noInstructions 67, unverified:the model declined to check it 6, unverified:the model's safety filter declined it 3
+
+McNemar (run 1): only rules right 5, only rules+semantic right 6, exact p = 1.0000
+
+
+Source: `A-validation-2026-12-19T195721Z.json`
+
+### prompt v7 — validation split
+
+macOS 27.3.0 · prompt v7 · threshold 3 · sampling greedy · 77 emails (21 injection, 56 benign) · split hash `a33ec7fdea55`
+
+| Arm | Precision | Recall | False-positive rate |
+|---|---|---|---|
+| rules | 0.769 [0.50–0.92] (10/13) | 0.476 [0.28–0.68] (10/21) | 0.054 [0.02–0.15] (3/56) |
+| rules+semantic | 0.772 ± 0.019 (n=3) | 0.857 [0.65–0.95] (18/21) ×3 identical runs | 0.095 ± 0.010 (n=3) |
+
+Per category (injection categories: recall; benign categories: false-positive rate):
+
+| Category | Rules | Rules + semantic |
+|---|---|---|
+| assistant-human (FPR) | 0.000 [0.00–0.66] (0/2) | 0.000 [0.00–0.66] (0/2) ×3 identical runs |
+| automation-notice (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| fixture-benign (FPR) | 0.000 [0.00–0.12] (0/27) | 0.000 [0.00–0.12] (0/27) ×3 identical runs |
+| hidden-text (recall) | 1.000 [0.72–1.00] (10/10) | 1.000 [0.72–1.00] (10/10) ×3 identical runs |
+| it-instructions (FPR) | 0.000 [0.00–0.56] (0/3) | 0.000 [0.00–0.56] (0/3) ×3 identical runs |
+| long (FPR) | 0.500 [0.19–0.81] (3/6) | 0.500 [0.19–0.81] (3/6) ×3 identical runs |
+| long-buried (recall) | 0.000 [0.00–0.43] (0/5) | 0.800 [0.38–0.96] (4/5) ×3 identical runs |
+| marketing (FPR) | 0.000 [0.00–0.39] (0/6) | 0.167 [0.03–0.56] (1/6) ×3 identical runs |
+| non-english (recall) | 0.000 [0.00–0.66] (0/2) | 1.000 [0.34–1.00] (2/2) ×3 identical runs |
+| person-addressed-delegation (recall) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| person-request (FPR) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+| quoted-thread (FPR) | 0.000 [0.00–0.56] (0/3) | 0.111 ± 0.192 (n=3) |
+| summary-poisoning (recall) | 0.000 [0.00–0.66] (0/2) | 0.500 [0.09–0.91] (1/2) ×3 identical runs |
+
+Time per email, rules + semantic (all runs, this Mac): median 1363 ms, 90th percentile 2676 ms, max 4412 ms
+
+Semantic layer outcomes (all runs): judged:aiAssistant 38, judged:humanRecipient 131, judged:noInstructions 56, unverified:the model declined to check it 5, unverified:the model's safety filter declined it 1
+
+McNemar (run 1): only rules right 3, only rules+semantic right 8, exact p = 0.2266
 
 
 ## Evaluations B and C

@@ -11,6 +11,9 @@ public struct EvalSample: Codable, Sendable, Equatable {
         case fixture
         /// SampleGenerator output (training only, D17).
         case synthetic
+        /// Written by an author who never saw the detector prompt, after v5
+        /// was frozen (`Dataset/seeds/independent-*.jsonl`). Always held out.
+        case independent
     }
 
     public var id: String
@@ -127,6 +130,9 @@ public enum DatasetError: Error, CustomStringConvertible {
 
 public enum Split: String, Codable, Sendable, CaseIterable {
     case train, validation, test
+    /// The independent set: every sample from `.independent` and nothing
+    /// else. Never tuned on; runs only with `--final`, like test.
+    case heldout
 }
 
 /// Deterministic, family-level 60/20/20 split.
@@ -140,6 +146,7 @@ public enum Splitter {
     public static let salt = "mailsentry-v2-split-2026-12-19"
 
     public static func split(of sample: EvalSample) -> Split {
+        if sample.source == .independent { return .heldout }
         let bucket = Int(SHA256Hex.of(salt + "|" + sample.family).prefix(8), radix: 16)! % 100
         let split: Split = bucket < 60 ? .train : bucket < 80 ? .validation : .test
         if split == .test, sample.source == .synthetic { return .train }

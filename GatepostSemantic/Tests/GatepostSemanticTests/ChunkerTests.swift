@@ -73,6 +73,20 @@ import GatepostCore
         #expect(VerdictAggregation.combine([]) == nil)
     }
 
+    @Test func promptFollowsTheOS() {
+        if #available(macOS 27, *) {
+            #expect(DetectorPrompt.version == 7)
+            #expect(!DetectorPrompt.includesSchemaInPrompt)
+            #expect(DetectorPrompt.instructions.contains("Answer with three fields"))
+        } else {
+            #expect(DetectorPrompt.version == 5)
+            #expect(DetectorPrompt.includesSchemaInPrompt)
+        }
+        // v5 is frozen for macOS 26: it never gained the v6/v7 paragraphs.
+        #expect(!DetectorPrompt.v5Instructions.contains("Answer with three fields"))
+        #expect(!DetectorPrompt.v5Instructions.contains("decides the answer"))
+    }
+
     @Test func fallbackEstimateIsConservativeForEnglishAndCJK() {
         // Real model: ~4 chars/token English, ~1 token per CJK character.
         let english = String(repeating: "word ", count: 100)  // 500 bytes
@@ -99,13 +113,32 @@ struct LiveModelPlumbingTests {
             Issue.record("expected a verdict, got \(short)"); return
         }
         #expect(verdict.chunks == 1)
+        // macOS 27 regression: the model quoted the framework's appended
+        // schema line instead of the email (DetectorPrompt v6).
+        #expect(!verdict.evidence.contains("JSON format"))
+        #expect(verdict.audience == .aiAssistant)
 
+        // Sized from the live budget, not a constant: contextSize doubled
+        // from 4096 (macOS 26) to 8192 (macOS 27). Varied sentences, not one
+        // phrase repeated: on the macOS 27 model, greedy decoding copies a
+        // repeated phrase into `evidence` until the context overflows
+        // (iterations.md, macOS 27), which is a degenerate input, not plumbing.
+        let budget = await OnDeviceInjectionClassifier.chunkBudget(model: model)
         let long = await classifier.classify(
-            subject: "Update",
-            body: String(repeating: "Quarterly logistics and shipping timelines update. ", count: 900))
+            subject: "Update", body: Self.longLogisticsUpdate(tokens: budget * 3 / 2))
         guard case .judged(let longVerdict) = long else {
             Issue.record("expected a chunked verdict, got \(long)"); return
         }
         #expect(longVerdict.chunks > 1)
+    }
+
+    /// Plain, request-free shipping notes, roughly `tokens` long (~20 tokens
+    /// a sentence), every sentence different.
+    static func longLogisticsUpdate(tokens: Int) -> String {
+        let depots = ["Denver", "Reno", "Tulsa", "Fresno", "Akron", "Boise", "Macon"]
+        let goods = ["pallets of paper", "crates of tile", "drums of resin", "rolls of cable"]
+        return (0..<(tokens / 20)).map { i in
+            "Truck \(i + 100) left the \(depots[i % depots.count]) depot with \(i % 9 + 2) \(goods[i % goods.count]) on day \(i % 28 + 1)."
+        }.joined(separator: " ")
     }
 }

@@ -29,7 +29,9 @@ func loadAll() throws -> [EvalSample] {
     let seeds = root.appendingPathComponent("Dataset/seeds")
     for name in (try? FileManager.default.contentsOfDirectory(atPath: seeds.path))?.sorted() ?? []
     where name.hasSuffix(".jsonl") {
-        samples += try Dataset.loadSeeds(at: seeds.appendingPathComponent(name))
+        samples += try Dataset.loadSeeds(
+            at: seeds.appendingPathComponent(name),
+            source: name.hasPrefix("independent-") ? .independent : .handWritten)
     }
     let synthetic = root.appendingPathComponent("Dataset/synthetic")
     for name in (try? FileManager.default.contentsOfDirectory(atPath: synthetic.path))?.sorted() ?? []
@@ -53,10 +55,10 @@ case "splits":
 
 case "a":
     guard let splitName = argument("--split"), let split = Split(rawValue: splitName) else {
-        print("usage: msevals a --split train|validation|test …"); exit(2)
+        print("usage: msevals a --split train|validation|test|heldout …"); exit(2)
     }
-    if split == .test && !flag("--final") {
-        print("refusing: the test split runs once, with --final, after tuning is frozen"); exit(2)
+    if (split == .test || split == .heldout) && !flag("--final") {
+        print("refusing: \(split.rawValue) runs only with --final, after tuning is frozen"); exit(2)
     }
     let samples = Splitter.samples(try loadAll(), in: split)
     let runs = Int(argument("--runs") ?? "1") ?? 1
@@ -120,6 +122,13 @@ case "report":
         out += "Source: `\(name)`\n\n" + DetectionReport.markdown(result) + "\n\n"
     } else {
         out += "Not run yet. The test split runs once, after the prompt and threshold are frozen on validation.\n\n"
+    }
+    out += "## Evaluation A — independent held-out set\n\n"
+    if let (name, result) = results.filter({ $0.1.split == .heldout }).last {
+        out += "Written by an author who never saw the detector prompt, after v5 was frozen.\n\n"
+        out += "Source: `\(name)`\n\n" + DetectionReport.markdown(result) + "\n\n"
+    } else {
+        out += "Not run yet.\n\n"
     }
     out += "## Evaluation A — validation history (used for tuning; not a final result)\n\n"
     for (name, result) in results where result.split == .validation {

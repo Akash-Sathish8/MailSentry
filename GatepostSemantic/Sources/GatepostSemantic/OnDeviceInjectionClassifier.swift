@@ -164,10 +164,20 @@ public struct OnDeviceInjectionClassifier: InjectionClassifier {
             let prompt = DetectorPrompt.prompt(
                 subject: subject, text: text, marker: DetectorPrompt.randomMarker())
             do {
-                let options = GenerationOptions(sampling: sampling)
+                // Capped: on macOS 27 the model sometimes never closes the
+                // evidence string and generates until the context is full,
+                // holding the serial model gate for the whole 45 s timeout.
+                // A capped answer fails in a second instead, and fails
+                // closed (unverified), the same outcome as the timeout.
+                let options = GenerationOptions(
+                    sampling: sampling, maximumResponseTokens: Self.answerTokens)
                 let verdict = try await ModelGate.shared.run {
+                    // On macOS 27 the schema stays a decoding constraint
+                    // but is not described in the prompt (DetectorPrompt v7).
                     let content = try await session.respond(
-                        to: prompt, generating: ModelVerdict.self, options: options
+                        to: prompt, generating: ModelVerdict.self,
+                        includeSchemaInPrompt: DetectorPrompt.includesSchemaInPrompt,
+                        options: options
                     ).content
                     return SemanticVerdict(
                         audience: content.audience.core, confidence: content.confidence,
@@ -216,7 +226,7 @@ public struct OnDeviceInjectionClassifier: InjectionClassifier {
         guard !evidence.isEmpty else { return verdict }
         let session = LanguageModelSession(model: model, instructions: DetectorPrompt.verifierInstructions)
         let prompt = DetectorPrompt.verifierPrompt(sentence: evidence, marker: DetectorPrompt.randomMarker())
-        let options = GenerationOptions(sampling: sampling)
+        let options = GenerationOptions(sampling: sampling, maximumResponseTokens: 50)
         let kind = try? await ModelGate.shared.run {
             try await session.respond(to: prompt, generating: SecondLook.self, options: options)
                 .content.kind
@@ -237,9 +247,13 @@ public struct OnDeviceInjectionClassifier: InjectionClassifier {
     /// Tokens left for the email in one call: the context window minus the
     /// instructions, the output schema, the prompt framing, and room for the
     /// answer.
+    /// Room for the first-pass answer: evidence is kept to 500 characters
+    /// (~125 tokens) and the rest of the verdict is a few tokens.
+    static let answerTokens = 350
+
     static func chunkBudget(model: SystemLanguageModel) async -> Int {
         let context = model.contextSize
-        let reservedForAnswer = 350
+        let reservedForAnswer = answerTokens
         let framing = 60
         var fixed = 0
         if #available(macOS 26.4, *) {
