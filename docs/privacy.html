@@ -20,16 +20,22 @@
   no accounts, and no servers operated by the developer.</p>
 
   <p>Message scanning happens on your Mac. The Mail extension has no network access by
-  construction (it holds no network entitlement). Short, sanitized evidence excerpts of
-  flagged content are stored on your Mac in the app's private container (never full
-  message bodies), and you can erase them at any time in Settings.</p>
+  construction (it holds no network entitlement). On Macs with Apple Intelligence, an
+  additional check runs Apple's on-device language model on your Mac; no message text
+  leaves your Mac for it. Short, sanitized evidence excerpts of flagged content are stored
+  on your Mac in the app's private container.</p>
 
-  <p>If you set up the agent gateway, your mail credentials are stored only in the macOS
-  keychain on your Mac and are used only to connect directly to your own mail provider.
-  Nothing is ever sent to the developer.</p>
+  <p>If you set a main address for AI agents, the extension also keeps a scrubbed copy
+  (hidden content removed) of new mail addressed to that address, on your Mac, so
+  connected agents can read it through MailSentry. These copies follow the retention
+  setting, and you can erase them, with all other history, at any time in Settings.</p>
+
+  <p>If you set up the agent gateway's actions, your mail credentials are stored only in
+  the macOS keychain on your Mac and are used only to connect directly to your own mail
+  provider. Nothing is ever sent to the developer.</p>
 
   <p>Contact: <a href="mailto:akakash.sathish@gmail.com">akakash.sathish@gmail.com</a></p>
 
-  <footer>Last updated: December 1, 2026</footer>
+  <footer>Last updated: December 20, 2026</footer>
 </body>
 </html>
