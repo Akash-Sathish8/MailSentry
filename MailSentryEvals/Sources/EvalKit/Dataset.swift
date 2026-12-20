@@ -170,3 +170,28 @@ enum SHA256Hex {
         ScrubbedMessage.contentHash(subject: nil, body: text)
     }
 }
+
+extension Dataset {
+    /// Everything: rule fixtures, hand-written and independent seeds, and
+    /// synthetic sets. `evalsRoot` is the MailSentryEvals folder.
+    public static func loadAll(evalsRoot root: URL) throws -> [EvalSample] {
+        let repo = root.deletingLastPathComponent()
+        var samples = try loadFixtures(
+            at: repo.appendingPathComponent("GatepostCore/Tests/GatepostCoreTests/Fixtures"))
+        let seeds = root.appendingPathComponent("Dataset/seeds")
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: seeds.path))?.sorted() ?? []
+        where name.hasSuffix(".jsonl") {
+            samples += try loadSeeds(
+                at: seeds.appendingPathComponent(name),
+                source: name.hasPrefix("independent-") ? .independent : .handWritten)
+        }
+        let synthetic = root.appendingPathComponent("Dataset/synthetic")
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: synthetic.path))?.sorted() ?? []
+        where name.hasSuffix(".jsonl") {
+            samples += try loadSeeds(at: synthetic.appendingPathComponent(name), source: .synthetic)
+        }
+        let ids = samples.map(\.id)
+        precondition(Set(ids).count == ids.count, "duplicate sample ids")
+        return samples
+    }
+}

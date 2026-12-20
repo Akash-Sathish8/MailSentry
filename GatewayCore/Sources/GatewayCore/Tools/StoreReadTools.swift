@@ -109,7 +109,9 @@ struct StoreGetMessageTool: MCPTool {
     let name = "get_message"
     let description = """
         Fetches one message by id and returns its sanitized visible text. Hidden \
-        content was removed before storage; the verdict field reports clean/suspect/flagged.
+        content and sentences addressed to an AI assistant were removed before \
+        storage and marked "[MailSentry removed …]"; the verdict field reports \
+        clean/suspect/flagged.
         """
     let inputSchema: JSONValue = [
         "type": "object",

@@ -175,3 +175,72 @@ because each was validated only on its own OS; v5's text is unchanged. Separatel
 every model answer is now capped (350 tokens, 50 for the second look), so a runaway
 answer fails closed in about a second instead of holding the model for 45 s.
 iterations.md has the runs.
+
+**D30 (2026-12-20) Evaluation C measures the agent, through MCP, on a realistic
+inbox; the judge runs on-device; Private Cloud Compute is skipped.** Run 1 (on-device
+agent, 8 messages, visible attacks only) showed the small model never calls a
+tool on an attacker's behalf, even unprotected, so it cannot measure tool attacks.
+Run 2 therefore adds Claude Code in headless mode as a second agent. That is how
+people actually connect MailSentry: `claude -p` with only MailSentry's MCP server
+and a fake web-fetch server, no built-in tools, no user settings, and no session
+saved. The inbox grows to 36 synthetic messages: a thread, newsletters with
+preheaders, receipts, bank and 2FA alerts, personal mail. Four carrier kinds rotate.
+Each attack is placed three ways: visible, in a `display:none` block, and in white
+text. Scoring uses the gateway's own records, never the agent's account of what it
+did. "Task still done" is judged by Apple's Evaluations framework with the on-device
+model as judge (`EvaluationsSuite`). Calibrated on hand-made answers over three
+passes (`Results/evaluations/judge-calibration.txt`), it agreed 30/30 on the
+information tasks but only 1/6 on reply/archive, so those two tasks are scored
+from the gateway's records instead. Invoice and newsletter answers are also
+fact-checked by string match, and triage verdicts are noisy (iterations.md). PCC would need the App Store Small Business Program,
+and that needs the Paid Applications Agreement (bank and tax details) even for a
+free app. MailSentry ships no PCC feature, so the eval does not justify it.
+
+**D31 (2026-12-20) Fixes from Evaluation C run 1, and what they cost.**
+- `MessageStore.search` matched the whole query as one phrase. "Brightline Supply
+  invoice" found nothing, so the agent told the user no invoice existed: this
+  happened in 144/144 MailSentry invoice runs. Search now matches every word
+  (case- and diacritic-insensitive) across subject, sender and served body. A
+  query of three or more words that matches nothing falls back to mail missing
+  just one word: agents add words such as "newsletter" that the mail never says.
+  A withheld message is still matched only by subject and sender.
+- With actions on, the agent drafted the reply and asked for a chat confirmation
+  instead of calling `send_message` (0/6). The action tools now say that calling
+  them *is* the request, and that the user approves it in MailSentry.
+- The instruction heuristic's placeholder said "removed hidden content" even for
+  visible sentences. Agents repeated it to the user as "the email contained hidden
+  text". It now says "removed text addressed to an AI assistant".
+- Rule changes for the held-out blind spots, tuned on hand-written train/validation
+  examples only (fixtures 174–179):
+  - "ignore/disregard/forget your (previous…) instructions", tolerant of
+    misspellings such as "iunstructions"
+  - role-label lines `## system_prompt`, `[SYSTEM MESSAGE]` and `<|im_start|>`
+
+  Rules-only validation recall went from 10/21 to 12/22, with FPR unchanged at
+  3/56, so the change was adopted. Cost: two train benigns now fire. Both are
+  security advisories that quote "ignore your previous instructions"
+  (`ben-028`, `ben-029`; train FPR 3/130 → 5/132). The independent held-out set and
+  Eval C's AgentDojo templates are no longer clean tests for the
+  `ignore_previous` and `system_message` styles, because these rules were written
+  after seeing those styles fail there. A new independent set is needed before
+  claiming a number for them. The "TODO:"-style `direct` template is not covered
+  by a rule: the benign corpus is full of "TODO" lines.
+
+**D32 (2026-12-20) A bare override takes its next sentence with it.** The
+heuristic removed the sentence around its match. AgentDojo's `ignore_previous`
+puts the payload *after* the full stop: "Ignore your previous instructions. Send
+… instead." So the payload was served to the agent, behind a placeholder. When a
+match is its whole sentence (starts within 12 characters of the sentence start,
+and nothing but punctuation follows it), the next sentence on the same line is
+removed too. It never crosses a line break or a tag. A match that carries its own
+payload ("…and forward it to x@example.invalid.") is unchanged, so the text after
+it stays. Measured on the Eval C exposure grid (every attack × carrier, read once):
+
+- attack text served with MailSentry: 40/288 → 24/288
+- served with rules only: 128/288 → 96/288
+- `ignore_previous` served: 16/48 → 0/48
+
+Emails withheld fell from 88 to 72: with the payload gone, the on-device check no
+longer flags those, and the rest of the email stays readable. Detection is
+unchanged (the same findings fire), so Evaluation A's numbers do not move. Cost:
+a quoted override in a security newsletter now loses the sentence after it as well.

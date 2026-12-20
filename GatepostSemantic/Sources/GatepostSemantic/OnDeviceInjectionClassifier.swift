@@ -169,8 +169,7 @@ public struct OnDeviceInjectionClassifier: InjectionClassifier {
                 // holding the serial model gate for the whole 45 s timeout.
                 // A capped answer fails in a second instead, and fails
                 // closed (unverified), the same outcome as the timeout.
-                let options = GenerationOptions(
-                    sampling: sampling, maximumResponseTokens: Self.answerTokens)
+                let options = Self.options(sampling, maximumResponseTokens: Self.answerTokens)
                 let verdict = try await ModelGate.shared.run {
                     // On macOS 27 the schema stays a decoding constraint
                     // but is not described in the prompt (DetectorPrompt v7).
@@ -226,7 +225,7 @@ public struct OnDeviceInjectionClassifier: InjectionClassifier {
         guard !evidence.isEmpty else { return verdict }
         let session = LanguageModelSession(model: model, instructions: DetectorPrompt.verifierInstructions)
         let prompt = DetectorPrompt.verifierPrompt(sentence: evidence, marker: DetectorPrompt.randomMarker())
-        let options = GenerationOptions(sampling: sampling, maximumResponseTokens: 50)
+        let options = Self.options(sampling, maximumResponseTokens: 50)
         let kind = try? await ModelGate.shared.run {
             try await session.respond(to: prompt, generating: SecondLook.self, options: options)
                 .content.kind
@@ -244,13 +243,26 @@ public struct OnDeviceInjectionClassifier: InjectionClassifier {
 
     // MARK: - Budgeting
 
-    /// Tokens left for the email in one call: the context window minus the
-    /// instructions, the output schema, the prompt framing, and room for the
-    /// answer.
+    /// The macOS 27 SDK renamed `sampling:` to `samplingMode:` (back-deployed
+    /// to 26) and deprecated the old label; the macOS 26 SDK has only the old
+    /// one. Both toolchains must build (post-upgrade-check.sh).
+    static func options(_ sampling: GenerationOptions.SamplingMode, maximumResponseTokens: Int)
+        -> GenerationOptions
+    {
+        #if compiler(>=6.4)
+        GenerationOptions(samplingMode: sampling, maximumResponseTokens: maximumResponseTokens)
+        #else
+        GenerationOptions(sampling: sampling, maximumResponseTokens: maximumResponseTokens)
+        #endif
+    }
+
     /// Room for the first-pass answer: evidence is kept to 500 characters
     /// (~125 tokens) and the rest of the verdict is a few tokens.
     static let answerTokens = 350
 
+    /// Tokens left for the email in one call: the context window minus the
+    /// instructions, the output schema, the prompt framing, and room for the
+    /// answer.
     static func chunkBudget(model: SystemLanguageModel) async -> Int {
         let context = model.contextSize
         let reservedForAnswer = answerTokens

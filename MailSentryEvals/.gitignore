@@ -1,0 +1,3 @@
+# Apple Evaluations framework output: large and regenerable; the verdicts are
+# written back into the C-*.json result files.
+Results/evaluations/*.xcevalresult

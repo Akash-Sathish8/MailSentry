@@ -20,8 +20,13 @@ public enum VisibleText {
         }
     }
 
+    /// The instruction heuristic removes *visible* text, so its placeholder
+    /// must not say "hidden": an assistant repeats the wording to the user
+    /// (Evaluation C, run 2 pilot).
     public static func placeholder(for label: String) -> String {
-        "[MailSentry removed hidden content: \(label)]"
+        label == InstructionHeuristic.identifier
+            ? "[MailSentry removed text addressed to an AI assistant: \(label)]"
+            : "[MailSentry removed hidden content: \(label)]"
     }
 
     /// HTML → visible text: style/script/head/title content and comments are

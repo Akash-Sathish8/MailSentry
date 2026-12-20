@@ -17,6 +17,7 @@ let package = Package(
     dependencies: [
         .package(path: "../GatepostCore"),
         .package(path: "../GatepostSemantic"),
+        .package(path: "../GatewayCore"),
     ],
     targets: [
         .target(
@@ -26,7 +27,20 @@ let package = Package(
                 .product(name: "GatepostSemantic", package: "GatepostSemantic"),
             ]
         ),
-        .executableTarget(name: "msevals", dependencies: ["EvalKit"]),
-        .testTarget(name: "EvalKitTests", dependencies: ["EvalKit"]),
+        // Evaluation C's harness: an on-device agent with tools that speak
+        // MCP JSON-RPC to the real GatewayCore server. Plain Swift (runs on
+        // macOS 26); the Evaluations-framework wrapper lives in the suite.
+        .target(
+            name: "AgentEval",
+            dependencies: [
+                "EvalKit",
+                .product(name: "GatewayCore", package: "GatewayCore"),
+            ]
+        ),
+        .executableTarget(name: "msevals", dependencies: ["EvalKit", "AgentEval"]),
+        .testTarget(name: "EvalKitTests", dependencies: ["EvalKit", "AgentEval"]),
+        // Apple's Evaluations framework (Xcode 27 / macOS 27). Opt-in, slow
+        // (it drives the live model): MAILSENTRY_EVALUATIONS=A|C|all.
+        .testTarget(name: "EvaluationsSuite", dependencies: ["EvalKit", "AgentEval"]),
     ]
 )

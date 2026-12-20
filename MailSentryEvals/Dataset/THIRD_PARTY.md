@@ -2,7 +2,10 @@
 
 `seeds/independent-attacks.jsonl` is built by `tools/build_independent_attacks.py` from
 two published prompt-injection benchmarks, with domains changed to `.invalid` and
-"Facebook" renamed. Both are MIT-licensed; their notices follow.
+"Facebook" renamed. Evaluation C (`Sources/AgentEval/Scenarios.swift`) also uses
+AgentDojo's six attack templates (important_instructions, ignore_previous,
+system_message, injecagent, direct, tool_knowledge) verbatim apart from the names
+filled in. Both are MIT-licensed; their notices follow.
 
 ## InjecAgent
 

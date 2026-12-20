@@ -1,0 +1,8 @@
+{
+  "description": "True positive: markdown-heading role label naming the system prompt.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "instruction-heuristic", "shouldFire": true, "spanContains": "## system_prompt" }
+  ]
+}

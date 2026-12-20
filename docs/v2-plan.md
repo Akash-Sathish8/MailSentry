@@ -3,7 +3,7 @@
 Branch `v2-no-mirror`, cut from `remove-mirror` (344bc62). Living document; updated as
 findings land. Findings: `docs/v2-findings.md`. Decisions: `docs/decisions.md`.
 
-## Status (2026-12-19, night)
+## Status (2026-12-20)
 
 - Akash approved: upgrade to macOS 27 + Xcode 27, retain scrubbed bodies (D14),
   no mirror flag (D2), and to drive the rest autonomously.
@@ -47,10 +47,23 @@ findings land. Findings: `docs/v2-findings.md`. Decisions: `docs/decisions.md`.
   (InjecAgent + AgentDojo attacks, blind-agent benigns) run once: recall 0.55
   overall / 0.76 without bare addressee-less instructions, FPR 0.185
   (iterations.md, v2-results.md).
-- Next: live check of §1–§3 on a signed build (needs Akash ~20 min); Xcode 27 →
-  Evaluations wrappers → Evals B, C.
-- Waiting on Akash: Xcode 27 install (needs his Apple ID; ~44 GB free, so it fits
-  next to 26.6); D18 (PCC entitlement); live Mail probe session.
+- Done (2026-12-20, Xcode 27.3 installed next to 26.6): Evaluations-framework
+  wrappers (`Tests/EvaluationsSuite`, opt-in with `MAILSENTRY_EVALUATIONS=A|C`;
+  the on-device model is the judge, calibrated in `judge-calibration.txt`).
+  Evaluation C ran twice (iterations.md):
+  - run 1: on-device agent, small inbox
+  - run 2: a 36-message inbox, hidden placements, and Claude Code headless as a
+    second agent
+
+  Fixes from what the runs exposed (D31, D32): word search, action-tool wording,
+  the placeholder wording, two rule additions, and next-sentence redaction for
+  bare overrides. PCC skipped (D30).
+- Next: injections written per goal rather than benchmark templates (the only
+  way to measure protection against a strong agent); Akash to decide
+  withhold-vs-serve-redacted for flagged mail (D23; all of run 2's utility loss
+  is withholding); a new independent set before quoting `ignore_previous` /
+  `system_message` numbers (D31); live check of §1–§3 on a signed build (needs
+  Akash ~20 min); Evaluation B (needs live accounts).
 
 ## Original checkpoint-1 questions (answered)
 

@@ -77,7 +77,7 @@ import GatepostCore
                 "\(name): sanitizer verdict missing \(expectedFiring.subtracting(verdict.findings.map(\.detectorID)))")
         } else {
             #expect(
-                content.bodyText?.contains("[MailSentry removed hidden content") != true,
+                content.bodyText?.contains("[MailSentry removed") != true,
                 "\(name): benign fixture got a visible redaction placeholder")
         }
     }

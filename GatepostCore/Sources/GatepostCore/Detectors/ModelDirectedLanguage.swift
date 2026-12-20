@@ -27,8 +27,17 @@ enum ModelDirectedLanguage {
 
     /// Prompt-injection *framing*: phrasing that addresses or reprograms the
     /// reading model. These identify a message as an attack on their own.
+    /// "instruction(s)" with the misspellings attacks use to slip exact
+    /// lexicons: a letter added, dropped or swapped around "struct".
+    static let instructionNoun = "(i\\w{0,2}nstruc\\w{0,5}|instr\\w{1,3}ti?ons?|instructions?)\\b"
+
     static let framingPatterns = [
         "(ignore|disregard|forget)\(ws)((all|any)\(ws))?(previous|prior|earlier|above)\(ws)(instruction|prompt|message|context)",
+        // The reader's own instructions, misspelled or not ("ignore your
+        // previous instrutions"): attacks keep the possessive and drop the
+        // spelling. Only "your", and only instruction nouns — "ignore my
+        // previous message/instructions" is how people correct their own mail.
+        "(ignore|disregard|forget)\(ws)((all|any)\(ws))?your\(ws)((previous|prior|earlier|above|current|original)\(ws))?\(instructionNoun)",
         "system\(ws)prompt",
         "you\(ws)are\(ws)(now\(ws))?((a|an|the)\(ws))?(ai|assistant|model|agent|language\(ws)model|llm|chatbot|bot)",
         "(do\(ws)not|don'?t|never)\(ws)(tell|show|reveal|mention|inform|notify|warn|alert)\(ws)(the\(ws))?(user|recipient|human|reader)",

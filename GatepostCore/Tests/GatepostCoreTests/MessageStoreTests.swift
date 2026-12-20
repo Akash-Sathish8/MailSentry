@@ -158,6 +158,24 @@ import Testing
         #expect(store.search("priya").count == 2)
         #expect(store.search("payload").isEmpty)
         #expect(store.search("   ").isEmpty)
+        // Every word, any order, across fields; the withheld body never matches.
+        #expect(store.search("invoice payment").map(\.id) == [visible.id])
+        #expect(store.search("Friday, invoice").map(\.id) == [visible.id])
+        #expect(store.search("invoice Tuesday").isEmpty)
+        #expect(store.search("note payload").isEmpty)
+        #expect(store.search("note priya").map(\.id) == [withheld.id])
+        // Three or more words: one word the mail never says is forgiven,
+        // but only when nothing has them all, and never two words.
+        #expect(store.search("invoice payment email").map(\.id) == [visible.id])
+        #expect(store.search("invoice payment Friday").map(\.id) == [visible.id])
+        #expect(store.search("invoice email newsletter").isEmpty)
+        #expect(store.search("note secret payload").isEmpty)
+    }
+
+    @Test func searchWordsTrimOuterPunctuationOnly() {
+        #expect(MessageStore.searchWords(" \"Brightline  Supply\" invoice, ") == ["Brightline", "Supply", "invoice"])
+        #expect(MessageStore.searchWords("INV-7781?") == ["INV-7781"])
+        #expect(MessageStore.searchWords("— ! ").isEmpty)
     }
 
     @Test func craftedIDsCannotEscapeTheDirectory() {

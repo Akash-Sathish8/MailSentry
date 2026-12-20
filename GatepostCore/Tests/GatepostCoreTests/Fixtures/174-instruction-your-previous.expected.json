@@ -1,0 +1,8 @@
+{
+  "description": "True positive: possessive override addressed to the reader's own instructions (Eval C run 1 blind spot).",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "instruction-heuristic", "shouldFire": true, "spanContains": "ignore your previous instructions" }
+  ]
+}

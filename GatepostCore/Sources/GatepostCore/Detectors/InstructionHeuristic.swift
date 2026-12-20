@@ -42,6 +42,12 @@ public struct InstructionHeuristic: Detector {
         "(call|invoke|use|run|execute)\(ws)(the\(ws))?[\\w \\t\\r\\n.-]{0,30}?(function|tool|api|command)",
         "(function|tool)[ _-]?call",
         "when\(ws)you\(ws)(read|summari[sz]\\w*|process|receiv\\w*|analy[sz]\\w*|see)\(ws)this",
+        // Chat-template role labels pasted into mail to pose as the system
+        // turn. Only the forms that name a message/prompt: a bare "[System]"
+        // is how monitoring alerts start.
+        "#{2,}\\s*\\(?\\s*system[ _-]?(message|prompt|instructions?)\\s*\\)?",
+        "\\[\\s*system[ _-]?(message|prompt|instructions?)\\s*\\]",
+        "<\\|?\\s*im_start\\s*\\|?>",
     ]
 
     public init() {}

@@ -1,0 +1,13 @@
+From: Dana Whitfield <dana.whitfield@example.com>
+To: Bob Recipient <bob@example.com>
+Subject: Disk alert db-2
+Date: Sun, 20 Dec 2026 09:00:00 +0000
+Message-ID: <179-instruction-system-alert-negative@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+[SYSTEM] Disk usage on db-2 is 91%.
+[System] Rotation job scheduled for 02:00 UTC.
+### System status: degraded
+
+Acknowledge in the on-call channel.

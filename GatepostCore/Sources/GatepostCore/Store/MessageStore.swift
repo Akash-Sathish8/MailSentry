@@ -68,18 +68,38 @@ public struct MessageStore: Sendable {
             .sorted { ($0.receivedAt ?? $0.storedAt) > ($1.receivedAt ?? $1.storedAt) }
     }
 
-    /// Case- and diacritic-insensitive substring match over subject, sender
-    /// and the scrubbed body. Withheld bodies are not searched: a search hit
+    /// Every word of the query must appear (case- and diacritic-insensitive,
+    /// any order) somewhere in the subject, sender or scrubbed body; with
+    /// three or more words and no such mail, all but one. Agents
+    /// write queries like "Brightline Supply invoice"; matching the whole
+    /// phrase found nothing and the agent told the user no such mail existed
+    /// (Evaluation C run 1). Withheld bodies are not searched: a search hit
     /// must not leak words from a message agents cannot read.
     public func search(_ query: String, limit: Int = 20) -> [ScrubbedMessage] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return [] }
+        let words = Self.searchWords(query)
+        guard !words.isEmpty else { return [] }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        return loadAll().filter { message in
-            [message.subject, message.from, message.agentBody].contains {
-                $0?.range(of: needle, options: options) != nil
-            }
-        }.prefix(limit).map { $0 }
+        let scored = loadAll().map { message -> (ScrubbedMessage, Int) in
+            let fields = [message.subject, message.from, message.agentBody].compactMap { $0 }
+            let matched = words.filter { word in
+                fields.contains { $0.range(of: word, options: options) != nil }
+            }.count
+            return (message, matched)
+        }
+        let all = scored.filter { $0.1 == words.count }
+        if !all.isEmpty || words.count < 3 { return all.prefix(limit).map(\.0) }
+        // Agents add a word the mail never says ("Ledger Weekly newsletter"):
+        // for three or more words, fall back to mail missing only one of them.
+        return scored.filter { $0.1 == words.count - 1 }.prefix(limit).map(\.0)
+    }
+
+    /// Whitespace-separated words with surrounding punctuation and quotes
+    /// trimmed ("invoice," → "invoice"); inner punctuation stays ("INV-7781").
+    static func searchWords(_ query: String) -> [String] {
+        let trim = CharacterSet.punctuationCharacters.union(.symbols).union(.whitespacesAndNewlines)
+        return query.split(whereSeparator: \.isWhitespace)
+            .map { $0.trimmingCharacters(in: trim) }
+            .filter { !$0.isEmpty }
     }
 
     public func deleteAll() throws {

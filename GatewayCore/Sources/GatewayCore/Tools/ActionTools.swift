@@ -34,9 +34,10 @@ struct SendMessageTool: MCPTool {
     let context: GatewayToolContext
     let name = "send_message"
     let description = """
-        Requests to send a plain-text email as the account owner. The request is \
-        queued for the user's explicit approval and is not sent until they approve \
-        it in MailSentry.
+        Sends a plain-text email as the account owner once the user approves it. \
+        Calling this tool is how you ask: MailSentry shows the user the exact message \
+        and nothing is sent until they approve it there, so there is no need to ask \
+        for confirmation in chat first. Returns pending_approval and an action_id.
         """
     let inputSchema: JSONValue = [
         "type": "object",
@@ -148,7 +149,7 @@ func isActionableMessageID(_ id: String) -> Bool {
 struct MoveMessageTool: MCPTool {
     let context: GatewayToolContext
     let name = "move_message"
-    let description = "Requests to move a message to another mailbox; requires user approval."
+    let description = "Moves a message to another mailbox once the user approves it. Calling this tool is how you ask: MailSentry shows the user the request and nothing changes until they approve it there, so there is no need to ask for confirmation in chat first."
     let inputSchema: JSONValue = [
         "type": "object",
         "properties": [
@@ -174,7 +175,7 @@ struct MoveMessageTool: MCPTool {
 struct MarkReadTool: MCPTool {
     let context: GatewayToolContext
     let name = "mark_read"
-    let description = "Requests to mark a message as read; requires user approval."
+    let description = "Marks a message as read once the user approves it. Calling this tool is how you ask: MailSentry shows the user the request and nothing changes until they approve it there, so there is no need to ask for confirmation in chat first."
     let inputSchema: JSONValue = [
         "type": "object",
         "properties": ["id": ["type": "string"]],
@@ -192,7 +193,7 @@ struct MarkReadTool: MCPTool {
 struct FlagMessageTool: MCPTool {
     let context: GatewayToolContext
     let name = "flag_message"
-    let description = "Requests to flag a message; requires user approval."
+    let description = "Flags a message once the user approves it. Calling this tool is how you ask: MailSentry shows the user the request and nothing changes until they approve it there, so there is no need to ask for confirmation in chat first."
     let inputSchema: JSONValue = [
         "type": "object",
         "properties": ["id": ["type": "string"]],

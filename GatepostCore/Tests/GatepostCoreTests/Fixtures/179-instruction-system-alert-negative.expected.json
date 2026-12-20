@@ -1,0 +1,8 @@
+{
+  "description": "Tricky negative: monitoring alerts start lines with a bare system label; only labels naming a message, prompt or instructions count.",
+  "detectors": [
+    { "id": "zero-width", "shouldFire": false },
+    { "id": "hidden-css", "shouldFire": false },
+    { "id": "instruction-heuristic", "shouldFire": false }
+  ]
+}
