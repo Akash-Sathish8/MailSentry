@@ -74,6 +74,7 @@ enum DetectorDisplay {
         case "html-comment": return "Hidden HTML comment"
         case "hidden-attribute": return "Hidden attribute text"
         case "instruction-heuristic": return "AI-directed phrasing"
+        case SemanticPolicy.detectorID: return "On-device check"
         default: return id
         }
     }

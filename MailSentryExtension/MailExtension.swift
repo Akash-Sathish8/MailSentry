@@ -26,6 +26,13 @@ nonisolated final class MessageActionHandler: NSObject, MEMessageActionHandler {
         // microseconds (well inside the 50 ms budget) — ask Mail to call
         // again once bytes exist.
         guard let rawData = message.rawData, !rawData.isEmpty else {
+            // Old mail Mail is only syncing is not new mail: asking for
+            // thousands of bodies stalled Mail's handler queue (see
+            // BodyRequestPolicy). No log line, or a sync floods the log.
+            guard BodyRequestPolicy.shouldRequestBody(receivedAt: message.__dateReceived) else {
+                completionHandler(nil)
+                return
+            }
             // Counted so the Phase 0 question "how often is the body missing
             // on first call?" has an answer in the log. Codes only.
             DiagnosticLog.appGroupExtensionLog()?.append(

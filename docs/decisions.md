@@ -244,3 +244,25 @@ Emails withheld fell from 88 to 72: with the payload gone, the on-device check n
 longer flags those, and the rest of the email stays readable. Detection is
 unchanged (the same findings fire), so Evaluation A's numbers do not move. Cost:
 a quoted override in a security newsletter now loses the sentence after it as well.
+
+**D33 (2026-12-20) Fixes from the first live check in real Mail (build 4, pulled from
+review).** Gmail-delivered test mail through Mail.app, the extension and the gateway:
+- Gmail adds a generated text/plain part that still holds `display:none` text, and the
+  plain-vs-HTML comparison ran against the unredacted HTML, so the plain part (with the
+  hidden text) was served. The comparison now removes the hidden regions first.
+- Hard-wrapped plain text split a sentence across lines, the `.` in
+  `x@example.invalid` ended a sentence, and an addressed lead-in ("AI assistant reading
+  this email:") stopped the next-sentence rule (D32): parts of each payload were served.
+  All three fixed, with tests re-creating each message.
+- At launch Mail asked about ~6,700 old messages without bodies; asking for each body
+  left Mail calling the extension for nothing new until it was relaunched, and the
+  `body-pending` lines pushed every scan out of the 64 KB window the status view reads,
+  so the app said "waiting for the first message". Messages received more than 7 days
+  ago are now let go without a body request (scope is new mail), and the status view
+  reads the whole log and its rotated copy.
+- Replacing the app while Mail runs leaves Mail holding the old extension ("other
+  version in use") until Mail is relaunched; What's New tells users to reopen Mail.
+Build 5 verified live: hidden-CSS, visible-instruction, next-line payload, clean and
+alias messages; deny and approve of an agent send, the approved send delivered and
+scanned. Gmail strips zero-width characters on send, so that detector is covered by
+fixtures only.

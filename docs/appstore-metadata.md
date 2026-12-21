@@ -82,11 +82,13 @@ risk and a precision-rule violation. Do not reintroduce it.)
 >   on-device language model to spot text written to an AI assistant, in addition to its
 >   rule-based detectors. Nothing leaves your Mac.
 > • AI agents now read a scrubbed copy of your new mail kept on your Mac, instead of
->   logging in to your mail server. Flagged messages are withheld from them.
+>   logging in to your mail server. Messages the on-device check flags are withheld
+>   from them.
 > • Agent actions (send, move, flag, mark read) are off until you allow them in
 >   Approvals, and still need your approval one by one.
 > • Removed the Safe Mailbox: MailSentry no longer runs any background service or
 >   listens on any port.
+> • After updating, quit and reopen Mail so it loads the new extension.
 
 ## Privacy
 

@@ -11,9 +11,13 @@ import Foundation
 public enum ExtensionActivity: Sendable {
     /// The scan-result codes `MailExtension` logs on every message.
     static let scanCodes = ["scan-completed", "scan-slow"]
-    /// Only the tail matters; a rotated log is capped at 1 MB, and reading the
-    /// last window keeps this cheap even if that grows.
-    static let tailBytes = 64 * 1024
+    /// How much of the log end to read. The log rotates at 1 MB, so this is
+    /// the whole file. A 64 KB tail was not enough: when Mail syncs a large
+    /// mailbox it asks about thousands of messages before their bodies
+    /// exist, and those `body-pending` lines pushed every scan line out of
+    /// the window, so the app said "waiting for the first message" on a Mac
+    /// with 2,000 scans (live check 2026-12-20).
+    static let tailBytes = 2 * 1024 * 1024
 
     /// Timestamp of the most recent scan line in `logURL`, or nil if the log is
     /// absent or has no scan lines yet.
@@ -40,9 +44,17 @@ public enum ExtensionActivity: Sendable {
     }
 
     /// Convenience for the app: reads the app-group extension log.
+    /// Falls back to the rotated file when the live one has no scan yet.
     public static func lastScanFromAppGroup() -> Date? {
-        AppGroup.logsDirectory
-            .map { $0.appendingPathComponent("extension.log") }
-            .flatMap { lastScan(logURL: $0) }
+        guard let directory = AppGroup.logsDirectory else { return nil }
+        return lastScan(logURLs: [
+            directory.appendingPathComponent("extension.log"),
+            directory.appendingPathComponent("extension.log.1"),
+        ])
+    }
+
+    /// Latest scan across `logURLs` (the live log and its rotated copy).
+    public static func lastScan(logURLs: [URL]) -> Date? {
+        logURLs.compactMap { lastScan(logURL: $0) }.max()
     }
 }

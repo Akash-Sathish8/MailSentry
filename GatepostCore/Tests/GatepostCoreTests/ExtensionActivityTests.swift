@@ -52,4 +52,14 @@ import Testing
             #expect(ExtensionActivity.lastScan(logURL: url) == expected)
         }
     }
+
+    @Test("A flood of body-pending lines does not hide the last scan")
+    func bodyPendingFlood() throws {
+        var log = "2026-12-20T21:41:35Z info scan-completed duration_ms=45 findings=0 diagnostics=0 bytes=93740 stored=private\n"
+        log += String(repeating: "2026-12-20T21:45:44Z info body-pending raw=nil\n", count: 16_000)
+        try withTempLog(log) { url in
+            let expected = ISO8601DateFormatter().date(from: "2026-12-20T21:41:35Z")
+            #expect(ExtensionActivity.lastScan(logURL: url) == expected)
+        }
+    }
 }
