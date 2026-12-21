@@ -40,7 +40,7 @@ the demo app password, which stays in Connect's review-notes field only.
 > FOR AI AGENT USERS
 > Connect AI agents (like Claude) through MailSentry's local gateway instead of handing
 > them your mailbox password. Agents read a scrubbed copy of your new mail, with hidden
-> content removed and text aimed at AI assistants taken out; a message the on-device
+> content removed and text the rules recognize as aimed at AI assistants taken out; a message the on-device
 > check flags is withheld from them. Agent actions (sending, moving, flagging) are off
 > until you allow them, and each one waits for your explicit approval. Agents see only
 > mail addressed to your main address; mail to your aliases stays private.
@@ -55,7 +55,7 @@ the demo app password, which stays in Connect's review-notes field only.
 > • The detectors miss some attacks, especially instructions written as ordinary
 >   requests with no AI addressed, and occasionally flag normal mail.
 > • Quarantine is best-effort (moves flagged mail to Junk); sanitized does not mean
->   trustworthy; instructions written in visible text pass through.
+>   trustworthy; some instructions written in visible text pass through.
 > • Nothing is collected: no analytics, no accounts, and the Mail extension has no network
 >   access at all.
 
@@ -173,7 +173,7 @@ fields hidden.
 > Changed in 1.1: the Safe Mailbox is gone. The app installs no background items, listens
 > on no port, and holds no com.apple.security.network.server entitlement. Agent actions
 > (send, move, flag, mark read) are hidden from agents until the user turns on "Allow
-> agent actions" in the Approvals tab (it expires after 15 minutes or 10 requests), and
+> agent actions" in the Approvals tab (it expires after 15 minutes or 10 actions), and
 > every action still waits for the user's approval in the app.
 >
 > Why the app asks for mail credentials: only to carry out actions the user approves. The
